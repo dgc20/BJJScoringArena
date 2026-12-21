@@ -11,7 +11,7 @@ Design doc: https://claude.ai/code/artifact/658ee69b-469f-48df-a568-0d2496630006
 ## Stack
 
 - Supabase (Postgres, Auth, Realtime). All business rules live in the database.
-- React + Vite PWA (not built yet; goes in `app/`).
+- React + Vite PWA in `app/` (public card view; scorer and admin screens to come). Deployed to GitHub Pages.
 - Tests: pgTAP in `supabase/tests/`, run with `supabase test db`.
 
 ## Layout
@@ -21,6 +21,10 @@ supabase/
   migrations/   # schema, rules (triggers), permissions (RLS), in that order
   tests/        # pgTAP tests; every rule has at least one test that tries to break it
   seed.sql      # starter submission list (sub_type)
+app/
+  src/lib/        # api.ts (Supabase or demo data), schedule.ts (pure logic, unit tested)
+  src/pages/      # CardList, CardPage
+  src/components/ # BoutCard
 docs/
   project-guide.md   # this file (CLAUDE.md imports it)
 .claude/
@@ -35,7 +39,11 @@ supabase start            # local stack (needs Docker)
 supabase db reset         # rebuild local db from migrations + seed
 supabase test db          # run pgTAP tests
 supabase migration new <name>
+cd app && npm run dev     # app on localhost:5173 (demo data unless VITE_SUPABASE_* set in app/.env.local)
+cd app && npm test        # unit tests
 ```
+
+Deploys: `app.yml` publishes the app to GitHub Pages on merge to main; `db-deploy.yml` pushes new migrations to production Supabase after the tests pass (once its secrets are set).
 
 Never run `supabase db push` or anything with `--linked` without asking: it changes production.
 
@@ -52,6 +60,13 @@ These are the point of the project. A change that breaks one needs the user's ex
 7. **Privacy.** Public sees an athlete only if `consent_publish`. Legal name, email, phone live in `athlete_private` (staff only). Never add private columns to `athlete`.
 8. **Scorers act through functions.** Scorers have no direct UPDATE on `bout` or `bout_period`; they use `scorer_call_on_deck`, `scorer_start_period`, `scorer_end_period`. Admin is the only role with table-wide writes.
 9. **RLS on every table.** A new table gets `enable row level security` and explicit policies in the same migration.
+
+## App conventions
+
+- The app never enforces a rule on its own; it shows the database's `rule:` errors.
+- Public pages read `card_running_order`, never raw tables, so RLS on the view's tables decides what shows.
+- Logic that can be pure (time estimates, labels) lives in `app/src/lib/` with unit tests.
+- Without Supabase env vars the app runs on demo data; keep demo data in `app/src/lib/demo.ts` realistic.
 
 ## Conventions
 
