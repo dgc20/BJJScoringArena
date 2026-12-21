@@ -1,0 +1,126 @@
+/* Dark, high-contrast, phone-first: read at a venue, often in bad light. */
+:root {
+  --bg: #0f1115;
+  --surface: #181b22;
+  --surface-2: #20242d;
+  --border: #2c313c;
+  --text: #f2f3f5;
+  --muted: #9aa1ad;
+  --accent: #f5c542;   /* gold: main event, winner */
+  --live: #ff4d4f;
+  --ondeck: #4da3ff;
+  --final: #6b7280;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+a { color: var(--ondeck); }
+
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 16px calc(40px + env(safe-area-inset-bottom));
+}
+
+.page-header h1 { margin: 8px 0 4px; font-size: 1.6rem; letter-spacing: -0.01em; }
+.page-header p { margin: 2px 0; }
+.venue { margin-top: 8px !important; }
+.muted { color: var(--muted); }
+.error { color: var(--live); }
+.back { display: inline-block; margin-bottom: 4px; text-decoration: none; color: var(--muted); }
+
+.demo-banner {
+  background: var(--accent);
+  color: #1a1400;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  padding: 6px 12px;
+}
+
+/* Card list */
+.card-list { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 10px; }
+.card-link {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+.card-title { font-weight: 650; font-size: 1.1rem; }
+
+/* Status pills */
+.pill {
+  justify-self: start;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.pill-live { background: var(--live); color: #fff; }
+.pill-on_deck { background: var(--ondeck); color: #04121f; }
+.pill-published { background: var(--surface-2); color: var(--text); }
+
+/* Find me */
+.find-me { margin: 18px 0 10px; }
+.find-me input {
+  width: 100%;
+  font-size: 1rem;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.find-me input:focus { outline: 2px solid var(--ondeck); outline-offset: 1px; }
+.find-result { color: var(--accent); font-weight: 600; margin: 8px 2px 0; }
+
+/* Bouts */
+.bouts { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+.bout {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  scroll-margin: 80px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.bout-live { border-color: var(--live); box-shadow: 0 0 0 1px var(--live) inset; }
+.bout-on_deck { border-color: var(--ondeck); }
+.bout-final, .bout-cancelled { opacity: 0.85; }
+.bout-main .bout-order { color: var(--accent); }
+.bout-highlight { box-shadow: 0 0 0 2px var(--accent); }
+
+.bout-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.bout-order { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+
+.fighters { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.fighter { display: grid; gap: 2px; min-width: 0; }
+.fighter:last-child { text-align: right; }
+.fighter-name { font-weight: 650; font-size: 1.05rem; overflow-wrap: anywhere; }
+.fighter-meta { font-size: 0.8rem; color: var(--muted); text-transform: capitalize; }
+.fighter-won .fighter-name { color: var(--accent); }
+.fighter-lost { opacity: 0.6; }
+.win-mark { color: var(--accent); }
+.vs { color: var(--muted); font-size: 0.8rem; font-weight: 600; }
+
+.bout-bottom { margin-top: 10px; font-size: 0.9rem; min-height: 1.2em; }
+.result { font-weight: 600; }
+.live { color: var(--live); font-weight: 700; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; }
+.live-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--live);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }

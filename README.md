@@ -20,6 +20,14 @@ supabase test db      # run the governance tests
 3. `supabase/migrations/20261221180200_rls.sql`: who can see and do what
 4. `supabase/tests/rules.test.sql`: each rule being tried and blocked
 
+## The app
+
+Public card view: https://dgc20.github.io/BJJScoringArena/ (demo data until Supabase is connected).
+
+```bash
+cd app && npm install && npm run dev
+```
+
 ## Working with Claude Code
 
 Project rules are in `docs/project-guide.md`, and `CLAUDE.md` imports it.
