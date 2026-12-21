@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(supabase start)",
+      "Bash(supabase stop)",
+      "Bash(supabase status)",
+      "Bash(supabase db reset)",
+      "Bash(supabase test db)",
+      "Bash(supabase migration new:*)",
+      "Bash(supabase db diff:*)",
+      "Bash(npm run:*)",
+      "Bash(git status)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ],
+    "ask": [
+      "Bash(supabase db push:*)",
+      "Bash(supabase link:*)",
+      "Bash(git push:*)"
+    ],
+    "deny": [
+      "Bash(supabase db reset --linked:*)",
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  }
+}
