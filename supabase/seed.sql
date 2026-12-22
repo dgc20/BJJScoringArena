@@ -1,23 +1,2 @@
--- Starter submission list. Admins can add more; results can only use what's here.
-insert into sub_type (family, name) values
-    ('choke',     'rear naked choke'),
-    ('choke',     'guillotine'),
-    ('choke',     'arm triangle'),
-    ('choke',     'triangle choke'),
-    ('choke',     'darce'),
-    ('choke',     'anaconda'),
-    ('choke',     'north-south choke'),
-    ('choke',     'bow and arrow'),
-    ('choke',     'ezekiel'),
-    ('arm lock',  'armbar'),
-    ('arm lock',  'kimura'),
-    ('arm lock',  'americana'),
-    ('arm lock',  'omoplata'),
-    ('leg lock',  'inside heel hook'),
-    ('leg lock',  'outside heel hook'),
-    ('leg lock',  'straight ankle lock'),
-    ('leg lock',  'kneebar'),
-    ('leg lock',  'toe hold'),
-    ('leg lock',  'calf slicer'),
-    ('other',     'neck crank'),
-    ('other',     'verbal tap');
+-- Local-only sample data goes here. It never reaches production (db push skips it).
+-- Submission types live in migrations; add more with /add-sub-type.

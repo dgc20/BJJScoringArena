@@ -2,7 +2,7 @@
 -- Each test tries something the rules must allow or block.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(31);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (run as the migration owner, so RLS doesn't apply yet)
@@ -174,7 +174,29 @@ select is((select count(*)::int from card), 1, 'public sees the live card but no
 select is((select count(*)::int from athlete where athlete_id = '30000000-0000-0000-0000-00000000000d'), 0,
     'public cannot see an athlete who has not consented');
 
-select is((select count(*)::int from athlete_private), 0, 'public cannot see private athlete details');
+select throws_like($$select * from athlete_private$$, 'permission denied%',
+    'public cannot read private athlete details');
+
+select throws_like($$select * from staff$$, 'permission denied%', 'public cannot read the staff list');
+
+select throws_like($$insert into gym (name) values ('Hacked')$$, 'permission denied%',
+    'public cannot write');
+
+select isnt_empty($$select 1 from current_result$$, 'public can read results');
+
+-- ---------------------------------------------------------------------------
+-- Signed in but not staff: may reach the tables, but RLS shows and saves nothing
+-- ---------------------------------------------------------------------------
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a3"}', true);
+
+select is_empty($$select 1 from athlete_private$$, 'non-staff user sees no private athlete details');
+
+select throws_like($$insert into gym (name) values ('Hacked')$$, '%row-level security%',
+    'non-staff user cannot write');
+
+-- The starter list has to come from a migration, or production has no sub types.
+select is((select count(*)::int from sub_type), 21, 'starter submission list is loaded');
 
 select * from finish();
 rollback;

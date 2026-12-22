@@ -20,7 +20,7 @@ Design doc: https://claude.ai/code/artifact/658ee69b-469f-48df-a568-0d2496630006
 supabase/
   migrations/   # schema, rules (triggers), permissions (RLS), in that order
   tests/        # pgTAP tests; every rule has at least one test that tries to break it
-  seed.sql      # starter submission list (sub_type)
+  seed.sql      # local-only sample data, never reaches production
 app/
   src/lib/        # api.ts (Supabase or demo data), schedule.ts (pure logic, unit tested)
   src/pages/      # CardList, CardPage
@@ -71,6 +71,7 @@ These are the point of the project. A change that breaks one needs the user's ex
 ## Conventions
 
 - Migrations are append-only too: never edit a migration that's been pushed; add a new one.
+- New tables and views get explicit `grant`s in the same migration (Supabase no longer adds them). Grants pick the tables, RLS picks the rows. Nothing private is granted to `anon`.
 - Error messages from rules start with `rule:` and say what to do, in plain words.
 - Trigger and helper functions that read other rows are `security definer set search_path = public`.
 - Every new rule ships with a pgTAP test that proves it blocks the bad case and allows the good one.
