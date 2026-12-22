@@ -49,4 +49,6 @@ export interface RunningOrderRow {
   sub_name: string | null;
   sub_period: number | null;
   sub_time_s: number | null;
+  period_paused_at: string | null; // set while the clock is stopped
+  period_paused_s: number; // finished pauses in the current period
 }

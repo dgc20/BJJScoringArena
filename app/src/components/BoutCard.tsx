@@ -1,4 +1,4 @@
-import { displayName, formatClock, periodLabel, resultLine, winnerSide } from '../lib/schedule';
+import { displayName, formatClock, periodElapsedSeconds, periodLabel, resultLine, winnerSide } from '../lib/schedule';
 import type { RunningOrderRow } from '../lib/types';
 
 interface Props {
@@ -65,13 +65,13 @@ function Fighter(props: { name: string | null; gym: string | null; belt: string 
   );
 }
 
-/** Period label + time elapsed in the current period, counted from period_started_at. */
+/** Period label + match clock, which stands still while the period is paused. */
 function LiveClock({ row, now }: { row: RunningOrderRow; now: Date }) {
-  if (!row.current_period || !row.period_started_at) return <span className="live">Starting</span>;
+  const elapsed = periodElapsedSeconds(row, now);
+  if (!row.current_period || elapsed === null) return <span className="live">Starting</span>;
   const label = periodLabel(row.current_period, row.regulation_periods);
   if (row.period_ended_at) return <span className="live">{label} ended · break</span>;
-  const length = row.current_period <= row.regulation_periods ? row.round_length_s : row.ot_length_s ?? row.round_length_s;
-  const elapsed = Math.min((now.getTime() - Date.parse(row.period_started_at)) / 1000, length);
+  if (row.period_paused_at) return <span className="live">{label} {formatClock(elapsed)} · paused</span>;
   return (
     <span className="live">
       <span className="live-dot" aria-hidden="true" /> {label} {formatClock(elapsed)}

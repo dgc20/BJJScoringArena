@@ -17,6 +17,18 @@ export function periodLabel(period: number, regulationPeriods: number): string {
   return period <= regulationPeriods ? `R${period}` : `OT${period - regulationPeriods}`;
 }
 
+/**
+ * Match clock for the current period: seconds since it started, minus pauses.
+ * While paused it stays frozen at the moment of the pause. Null if no period has started.
+ */
+export function periodElapsedSeconds(row: RunningOrderRow, now: Date): number | null {
+  if (!row.current_period || !row.period_started_at) return null;
+  const length = row.current_period <= row.regulation_periods ? row.round_length_s : row.ot_length_s ?? row.round_length_s;
+  const until = row.period_paused_at ? Date.parse(row.period_paused_at) : now.getTime();
+  const elapsed = (until - Date.parse(row.period_started_at)) / 1000 - row.period_paused_s;
+  return Math.min(Math.max(elapsed, 0), length);
+}
+
 /** Name to show for an athlete; null means they haven't consented to publishing. */
 export function displayName(name: string | null): string {
   return name ?? 'Athlete TBA';

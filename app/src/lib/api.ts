@@ -62,9 +62,10 @@ export function subscribeToCard(cardId: string, onChange: () => void): () => voi
     .channel(`card-${cardId}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'bout', filter: `card_id=eq.${cardId}` }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'card', filter: `card_id=eq.${cardId}` }, onChange)
-    // Periods and results carry bout_id, not card_id, so listen to all and refetch.
+    // Periods, pauses and results carry bout_id, not card_id, so listen to all and refetch.
     // RLS still limits these events to rows the viewer may see.
     .on('postgres_changes', { event: '*', schema: 'public', table: 'bout_period' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bout_pause' }, onChange)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bout_result' }, onChange)
     .subscribe();
   return () => {

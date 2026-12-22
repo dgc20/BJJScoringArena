@@ -58,7 +58,7 @@ These are the point of the project. A change that breaks one needs the user's ex
 5. **Stable IDs.** Athletes are keyed by `athlete_id`, never by name. Belt and weight are stored on the bout as of fight night.
 6. **Lineage.** Every result has a `source`: `live` (scorer console), `sheet` (imported), `video` (checked against card video). Live rows must have `entered_by`.
 7. **Privacy.** Public sees an athlete only if `consent_publish`. Legal name, email, phone live in `athlete_private` (staff only). Never add private columns to `athlete`.
-8. **Scorers act through functions.** Scorers have no direct UPDATE on `bout` or `bout_period`; they use `scorer_call_on_deck`, `scorer_start_period`, `scorer_end_period`. Admin is the only role with table-wide writes.
+8. **Scorers act through functions.** Scorers have no direct UPDATE on `bout`, `bout_period` or `bout_pause`; they use `scorer_call_on_deck`, `scorer_start_period`, `scorer_pause_period`, `scorer_resume_period`, `scorer_end_period`. Admin is the only role with table-wide writes.
 9. **RLS on every table.** A new table gets `enable row level security` and explicit policies in the same migration.
 
 ## App conventions
@@ -89,7 +89,7 @@ Done and merged:
 
 Next, in order:
 1. Connect Supabase: create the project, set repo variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` and secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_ID`, re-run `db-deploy` and `app`. Disable public sign-ups in Supabase Auth (only staff log in).
-2. Scorer console (`app/src/pages/scorer/`): magic-link login, card queue, period clock using `scorer_call_on_deck` / `scorer_start_period` / `scorer_end_period`, Tap button that captures period + time, result form (method, winner, sub type), undo window before save, offline queue. Needs a `pause` concept in the schema so the public live clock stops during pauses (new migration + tests).
+2. Scorer console (`app/src/pages/scorer/`): magic-link login, card queue, period clock using `scorer_call_on_deck` / `scorer_start_period` / `scorer_end_period`, Tap button that captures period + time, result form (method, winner, sub type), undo window before save, offline queue. Pausing is in the schema: `scorer_pause_period` / `scorer_resume_period`, one `bout_pause` row per stoppage.
 3. Admin console: build and publish cards, manage athletes and consent, enter video timestamps, corrections (new row superseding the old).
 4. Backfill from the Google Sheet (waiting on its column layout): import with `source = 'sheet'`, rows that break a rule go to a review file instead of being forced in.
 5. Analytics views: finish rate per card, finishes by round, time to finish by sub type, athlete records.
