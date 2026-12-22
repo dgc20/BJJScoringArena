@@ -4,6 +4,7 @@ import {
   boutsAhead,
   estimateStarts,
   formatClock,
+  periodElapsedSeconds,
   periodLabel,
   resultLine,
   winnerSide,
@@ -40,6 +41,8 @@ function bout(order: number, over: Partial<RunningOrderRow> = {}): RunningOrderR
     sub_name: null,
     sub_period: null,
     sub_time_s: null,
+    period_paused_at: null,
+    period_paused_s: 0,
     ...over,
   };
 }
@@ -64,6 +67,36 @@ describe('labels', () => {
     expect(resultLine(bout(1, { method: 'draw' }))).toBe('Draw');
     expect(resultLine(bout(1))).toBeNull();
     expect(winnerSide(bout(1, { winner_id: 'x1' }))).toBe('b');
+  });
+});
+
+describe('match clock', () => {
+  const now = new Date('2027-01-10T19:02:00Z');
+  const live = { status: 'live', current_period: 1, period_started_at: '2027-01-10T19:00:00Z' } as const;
+
+  it('runs from the start of the period', () => {
+    expect(periodElapsedSeconds(bout(1, live), now)).toBe(120);
+  });
+
+  it('is null before the first period', () => {
+    expect(periodElapsedSeconds(bout(1), now)).toBeNull();
+  });
+
+  it('stands still while paused', () => {
+    const row = bout(1, { ...live, period_paused_at: '2027-01-10T19:01:00Z' });
+    expect(periodElapsedSeconds(row, now)).toBe(60);
+    expect(periodElapsedSeconds(row, new Date('2027-01-10T19:30:00Z'))).toBe(60);
+  });
+
+  it('leaves out finished pauses, also during a later pause', () => {
+    expect(periodElapsedSeconds(bout(1, { ...live, period_paused_s: 40 }), now)).toBe(80);
+    const again = bout(1, { ...live, period_paused_s: 40, period_paused_at: '2027-01-10T19:01:30Z' });
+    expect(periodElapsedSeconds(again, now)).toBe(50);
+  });
+
+  it('stays between zero and the period length', () => {
+    expect(periodElapsedSeconds(bout(1, live), new Date('2027-01-10T18:59:59Z'))).toBe(0);
+    expect(periodElapsedSeconds(bout(1, live), new Date('2027-01-10T20:00:00Z'))).toBe(300);
   });
 });
 

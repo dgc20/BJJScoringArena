@@ -37,6 +37,8 @@ const base = {
   period_started_at: null,
   first_started_at: null,
   is_main_event: false,
+  period_paused_at: null,
+  period_paused_s: 0,
 } as const;
 
 export function demoRunningOrder(cardId: string): RunningOrderRow[] {
