@@ -81,6 +81,19 @@ These are the point of the project. A change that breaks one needs the user's ex
 
 Dan is a data engineer (T-SQL, Azure, CI/CD). He likes a short explanation of what changed and why, plus the order to read the files in. Keep PRs small: one concern each.
 
+## Status (Dec 22, 2026)
+
+Done and merged:
+- PR #1: schema, governance rules (triggers), RLS, 25 pgTAP tests, Claude Code setup
+- PR #2: `card_running_order` view + realtime, public card view app, deploy workflows. App live at https://dgc20.github.io/BJJScoringArena/ (demo data until Supabase is connected)
+
+Next, in order:
+1. Connect Supabase: create the project, set repo variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` and secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_ID`, re-run `db-deploy` and `app`. Disable public sign-ups in Supabase Auth (only staff log in).
+2. Scorer console (`app/src/pages/scorer/`): magic-link login, card queue, period clock using `scorer_call_on_deck` / `scorer_start_period` / `scorer_end_period`, Tap button that captures period + time, result form (method, winner, sub type), undo window before save, offline queue. Needs a `pause` concept in the schema so the public live clock stops during pauses (new migration + tests).
+3. Admin console: build and publish cards, manage athletes and consent, enter video timestamps, corrections (new row superseding the old).
+4. Backfill from the Google Sheet (waiting on its column layout): import with `source = 'sheet'`, rows that break a rule go to a review file instead of being forced in.
+5. Analytics views: finish rate per card, finishes by round, time to finish by sub type, athlete records.
+
 ## Open decisions
 
 - Overtime format (length, number of OT periods, what happens if OT ends with no finish). `bout.ot_length_s` stays NULL until decided; overtime is blocked while it's NULL.
