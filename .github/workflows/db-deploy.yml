@@ -44,5 +44,7 @@ jobs:
       - name: Push migrations
         if: env.SUPABASE_ACCESS_TOKEN != ''
         run: |
-          supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
-          supabase db push --password "$SUPABASE_DB_PASSWORD"
+          supabase link --project-ref "$SUPABASE_PROJECT_ID"
+          # --remote: the CLI targets the local database unless told otherwise.
+          # --yes: nobody can answer a prompt here; merging the PR is the approval.
+          supabase db push --remote --yes --password "$SUPABASE_DB_PASSWORD"
