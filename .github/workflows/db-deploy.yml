@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0  # pinned: "latest" broke deploys (changed flags) and hits rate limits
       - run: supabase db start
       - run: supabase test db
 
@@ -40,7 +40,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         if: env.SUPABASE_ACCESS_TOKEN != ''
         with:
-          version: latest
+          version: 3.7.0  # pinned: "latest" broke deploys (changed flags) and hits rate limits
       - name: Push migrations
         if: env.SUPABASE_ACCESS_TOKEN != ''
         run: |
