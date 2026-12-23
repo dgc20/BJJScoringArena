@@ -30,11 +30,11 @@ cd app && npm install && npm run dev
 
 ## Staff login
 
-Staff sign in at `#/admin` with a link sent by email. One-time setup in the Supabase dashboard:
+Staff sign in at `#/admin` with their email and password, or with a link sent by email. One-time setup in the Supabase dashboard:
 
 1. Authentication > URL Configuration: set the Site URL to `https://dgc20.github.io/BJJScoringArena/`.
 2. Authentication > Sign In / Providers: turn off new user sign-ups.
-3. Authentication > Users: add each staff member by email.
+3. Authentication > Users > Add user > Create new user: enter their email and a long password, and keep Auto Confirm User ticked.
 4. SQL editor, once per person (`admin` or `scorer`):
 
 ```sql
@@ -42,7 +42,15 @@ insert into staff (user_id, role)
 select id, 'admin' from auth.users where email = 'you@example.com';
 ```
 
-Supabase's built-in email only reaches members of your Supabase organization. Set up custom SMTP before inviting anyone else.
+To set a new password for someone, run this in the SQL editor:
+
+```sql
+update auth.users
+set encrypted_password = extensions.crypt('a-long-new-password', extensions.gen_salt('bf'))
+where email = 'you@example.com';
+```
+
+Emailed links are a backup: Supabase's built-in email sends 2 an hour, only to members of your Supabase organization. Custom SMTP lifts both limits.
 
 ## Working with Claude Code
 
