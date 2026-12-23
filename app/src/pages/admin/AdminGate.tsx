@@ -1,0 +1,83 @@
+import { useState, type FormEvent } from 'react';
+import { Link, Outlet } from 'react-router-dom';
+import { isDemo } from '../../lib/supabase';
+import { sendLoginLink, signOut, useAuth } from '../../lib/auth';
+
+/** Wraps every admin page: login form, role check, then the page itself. */
+export function AdminGate() {
+  const auth = useAuth();
+
+  if (isDemo) return <Shell><p>The admin pages need the league database, which isn't connected yet.</p></Shell>;
+  if (auth.status === 'loading') return <Shell><p className="muted">Loading…</p></Shell>;
+  if (auth.status === 'error') return <Shell><p className="error">Couldn't check your role: {auth.message}</p></Shell>;
+  if (auth.status === 'signed_out') return <Shell><LoginForm /></Shell>;
+
+  return (
+    <>
+      <div className="staff-bar">
+        <span>{auth.email}{auth.role && ` · ${auth.role}`}</span>
+        <button type="button" className="link-button" onClick={() => void signOut()}>Sign out</button>
+      </div>
+      {auth.role === 'admin' ? (
+        <Outlet />
+      ) : (
+        <Shell>
+          <p>Only admins can build cards. {auth.role ? 'You are signed in as a scorer.' : 'This account has no staff role yet.'}</p>
+        </Shell>
+      )}
+    </>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="page">
+      <Link to="/" className="back">← All cards</Link>
+      <header className="page-header"><h1>Staff</h1></header>
+      {children}
+    </main>
+  );
+}
+
+/** Explains a login link that didn't work; null when we didn't arrive from one. */
+function linkProblem(): string | null {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('error')) return `${params.get('error_description') ?? 'That login link did not work'}. Send yourself a new one.`;
+  // A code that is still in the address was never exchanged: the browser that
+  // asked for the link holds the other half of it.
+  if (params.has('code')) return 'Open the login link in the same browser you requested it from, or send a new one here.';
+  return null;
+}
+
+function LoginForm() {
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(linkProblem);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await sendLoginLink(email.trim());
+      setSent(true);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (sent) return <p role="status">Check {email} for a login link, and open it in this browser.</p>;
+  return (
+    <form className="form" onSubmit={submit}>
+      <label>
+        Email
+        <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button type="submit" disabled={busy}>{busy ? 'Sending…' : 'Email me a login link'}</button>
+    </form>
+  );
+}

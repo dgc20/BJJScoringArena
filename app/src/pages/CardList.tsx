@@ -43,6 +43,8 @@ export function CardList() {
           </li>
         ))}
       </ul>
+
+      <p className="staff-link"><Link to="/admin">Staff login</Link></p>
     </main>
   );
 }
