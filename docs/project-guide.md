@@ -1,17 +1,29 @@
 # BJJ Scoring Arena
 
 Scoring and results app for a submission-only jiu-jitsu league: superfight cards,
-3 rounds per bout, overtime if nobody finishes, one mat. Two faces on one database:
+best of 3 rounds, one mat. Two faces on one database:
 
 - **Scorer console** (staff): run the clock, capture the tap, save the result.
 - **Public card view** (no login): bout order, venue, live status, final results.
 
 Design doc: https://claude.ai/code/artifact/658ee69b-469f-48df-a568-0d2496630006
 
+## Bout format
+
+`bout_outcome()` in the database is the only place that decides this; the app shows what it says.
+
+- A submission wins the **round** and ends it. A round with no submission is a draw.
+- Most round wins takes the bout: 2 ends it early, and 1–0 after 3 rounds also wins.
+- 0–0 after 3 rounds: a standard bout is a **draw**; a championship bout goes to overtime.
+- 1–1 after 3 rounds: overtime.
+- One overtime, 5 minutes, submission only. No submission: **no decision** in a standard bout, **referee decision** (who was more active) in a championship bout.
+- DQ, forfeit and injury end the bout at any point.
+- `bout.is_championship` marks a championship bout. It is separate from `is_main_event`.
+
 ## Stack
 
 - Supabase (Postgres, Auth, Realtime). All business rules live in the database.
-- React + Vite PWA in `app/` (public card view, staff login, admin card builder, scorer queue and clock; result entry to come). Deployed to GitHub Pages.
+- React + Vite PWA in `app/` (public card view, staff login, admin card builder, scorer console). Deployed to GitHub Pages.
 - Tests: pgTAP in `supabase/tests/`, run with `supabase test db`.
 
 ## Layout
@@ -24,7 +36,7 @@ supabase/
 app/
   src/lib/        # supabase.ts (client), api.ts (public reads or demo data), auth.ts (login + role),
                   # admin.ts (admin writes), scorer.ts (scorer_* functions), clock.ts (server time),
-                  # schedule.ts + cardBuilder.ts (pure logic, unit tested)
+                  # schedule.ts + cardBuilder.ts + result.ts (pure logic, unit tested)
   src/pages/      # CardList, CardPage, StaffGate (login + role check), admin/, scorer/
   src/components/ # BoutCard
 docs/
@@ -53,9 +65,9 @@ Never run `supabase db push` or anything with `--linked` without asking: it chan
 
 These are the point of the project. A change that breaks one needs the user's explicit OK.
 
-1. **Results are append-only.** No UPDATE or DELETE on `bout_result`, ever (a trigger enforces it, admins included). A correction is a new row with `supersedes_result_id` pointing at the row it replaces. The current result is the row nothing supersedes (`current_result` view).
+1. **Results are append-only.** No UPDATE or DELETE on `bout_result`, ever (a trigger enforces it, admins included). A correction is a new row with `supersedes_result_id` pointing at the row it replaces. The current result is the row nothing supersedes (`current_result` view). The same goes for `round_finish` (one row per submission, `supersedes_finish_id`, `current_finish` view). Correcting a finish does not rewrite the bout's result: if the deciding submission or the winner changes, correct both.
 2. **Rules live in the database, not the UI.** Validation goes in CHECK constraints or triggers; the app only displays the `rule: ...` error messages. A frontend check is a convenience, never the only guard.
-3. **Sub time = match clock**, stored as `sub_period` (1–3 regulation, 4+ overtime) + `sub_time_s` into that period. Never wall-clock time. `total_elapsed_s` is computed in `result_detail`, never stored.
+3. **Sub time = match clock**, stored as `sub_period` (1–3 regulation, 4+ overtime) + `sub_time_s` into that period. Never wall-clock time. On `round_finish` that is `period_no` + `time_s`. `total_elapsed_s` is computed in `result_detail`, never stored.
 4. **Controlled values only.** `method` is an enum; submissions reference `sub_type`. No free-text submission names. New sub types go in a migration.
 5. **Stable IDs.** Athletes are keyed by `athlete_id`, never by name. Belt and weight are stored on the bout as of fight night.
 6. **Lineage.** Every result has a `source`: `live` (scorer console), `sheet` (imported), `video` (checked against card video). Live rows must have `entered_by`.
@@ -94,13 +106,12 @@ Done and merged:
 
 Next, in order:
 1. Connect Supabase: create the project, set repo variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` and secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_ID`, re-run `db-deploy` and `app`. Disable public sign-ups in Supabase Auth (only staff log in).
-2. Scorer console (`app/src/pages/scorer/`): queue and clock are done. Still to do: Tap button that captures period + time, result form (method, winner, sub type), undo window before save, offline queue.
+2. Scorer console (`app/src/pages/scorer/`): queue, clock, round scoring, overtime, referee decision and undo countdown are done. Still to do: offline queue.
 3. Admin console: building and publishing cards is done. Still to do: manage staff, edit athletes and consent, reorder bouts, enter video timestamps, corrections (new row superseding the old).
 4. Backfill from the Google Sheet (waiting on its column layout): import with `source = 'sheet'`, rows that break a rule go to a review file instead of being forced in.
-5. Analytics views: finish rate per card, finishes by round, time to finish by sub type, athlete records.
+5. Analytics views: finish rate per card, finishes by round, time to finish by sub type, athlete records. Count submissions from `current_finish`, not `bout_result` (which keeps only the deciding one).
 
 ## Open decisions
 
-- Overtime format (length, number of OT periods, what happens if OT ends with no finish). `bout.ot_length_s` stays NULL until decided; overtime is blocked while it's NULL.
 - Backfill from the Google Sheet waits until we have its column layout.
 - Card video host (YouTube, Drive) for `video_ts_s` links.

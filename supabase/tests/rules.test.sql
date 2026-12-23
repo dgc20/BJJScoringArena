@@ -30,11 +30,12 @@ insert into athlete (athlete_id, display_name, consent_publish) values
 insert into athlete_private (athlete_id, legal_name) values
     ('30000000-0000-0000-0000-00000000000a', 'Private Name');
 
-insert into bout (bout_id, card_id, bout_order, athlete_a, athlete_b, round_length_s) values
+insert into bout (bout_id, card_id, bout_order, athlete_a, athlete_b, round_length_s, ot_length_s, regulation_periods) values
+    -- one round, so a single submission decides it; format.test.sql covers best of 3
     ('40000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 1,
-     '30000000-0000-0000-0000-00000000000a', '30000000-0000-0000-0000-00000000000b', 300),
+     '30000000-0000-0000-0000-00000000000a', '30000000-0000-0000-0000-00000000000b', 300, null, 1),
     ('40000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 2,
-     '30000000-0000-0000-0000-00000000000c', '30000000-0000-0000-0000-00000000000d', 300);
+     '30000000-0000-0000-0000-00000000000c', '30000000-0000-0000-0000-00000000000d', 300, null, 3);
 insert into bout (bout_id, card_id, bout_order, athlete_a, athlete_b, round_length_s, ot_length_s) values
     ('40000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', 3,
      '30000000-0000-0000-0000-00000000000e', '30000000-0000-0000-0000-00000000000f', 300, 120);
@@ -81,9 +82,9 @@ select is((select round_length_s from bout where bout_id = '40000000-0000-0000-0
 
 select throws_like(
     $$insert into bout_result (bout_id, method, winner_id, sub_type_id, sub_period, sub_time_s, entered_by)
-      values ('40000000-0000-0000-0000-000000000001', 'submission', '30000000-0000-0000-0000-00000000000a',
+      values ('40000000-0000-0000-0000-000000000003', 'submission', '30000000-0000-0000-0000-00000000000e',
               1, 2, 30, '00000000-0000-0000-0000-0000000000a2')$$,
-    'rule: sub recorded in period 2 but the clock only reached period 1', 'sub period must have been reached');
+    'rule: sub recorded in period 2 but the clock only reached period 0', 'sub period must have been reached');
 
 select throws_like(
     $$insert into bout_result (bout_id, method, winner_id, sub_type_id, sub_period, sub_time_s, entered_by)
@@ -97,16 +98,10 @@ select throws_like(
               1, 1, 30, '00000000-0000-0000-0000-0000000000a2')$$,
     'rule: winner must be one of the two athletes in this bout', 'winner is in the bout');
 
-select throws_like(
-    $$insert into bout_result (bout_id, method, winner_id, sub_period, sub_time_s, entered_by)
-      values ('40000000-0000-0000-0000-000000000001', 'submission', '30000000-0000-0000-0000-00000000000a',
-              1, 30, '00000000-0000-0000-0000-0000000000a2')$$,
-    '%submission_fields%', 'a submission needs a sub type');
-
 select lives_ok(
-    $$insert into bout_result (result_id, bout_id, method, winner_id, sub_type_id, sub_period, sub_time_s, entered_by)
-      values ('50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'submission',
-              '30000000-0000-0000-0000-00000000000a', 1, 1, 120, '00000000-0000-0000-0000-0000000000a2')$$,
+    $$insert into round_finish (bout_id, period_no, winner_id, sub_type_id, time_s, entered_by)
+      values ('40000000-0000-0000-0000-000000000001', 1, '30000000-0000-0000-0000-00000000000a', 1, 120,
+              '00000000-0000-0000-0000-0000000000a2')$$,
     'a valid submission saves');
 
 select is((select status::text from bout where bout_id = '40000000-0000-0000-0000-000000000001'), 'final',
@@ -120,7 +115,7 @@ select throws_like(
 select throws_like(
     $$insert into bout_result (bout_id, method, winner_id, sub_type_id, sub_period, sub_time_s, entered_by, supersedes_result_id)
       values ('40000000-0000-0000-0000-000000000001', 'submission', '30000000-0000-0000-0000-00000000000a',
-              1, 1, 125, '00000000-0000-0000-0000-0000000000a2', '50000000-0000-0000-0000-000000000001')$$,
+              1, 1, 125, '00000000-0000-0000-0000-0000000000a2', (select result_id from bout_result))$$,
     '%row-level security%', 'scorer cannot correct a result');
 
 -- ---------------------------------------------------------------------------
@@ -129,18 +124,18 @@ select throws_like(
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true);
 
 select throws_like(
-    $$update bout_result set sub_time_s = 125 where result_id = '50000000-0000-0000-0000-000000000001'$$,
+    $$update bout_result set sub_time_s = 125 where bout_id = '40000000-0000-0000-0000-000000000001'$$,
     'rule: results are append-only%', 'results cannot be edited, even by an admin');
 
 select throws_like(
-    $$delete from bout_result where result_id = '50000000-0000-0000-0000-000000000001'$$,
+    $$delete from bout_result where bout_id = '40000000-0000-0000-0000-000000000001'$$,
     'rule: results are append-only%', 'results cannot be deleted, even by an admin');
 
 select lives_ok(
     $$insert into bout_result (bout_id, method, winner_id, sub_type_id, sub_period, sub_time_s, video_ts_s,
                                source, entered_by, supersedes_result_id)
       values ('40000000-0000-0000-0000-000000000001', 'submission', '30000000-0000-0000-0000-00000000000a',
-              1, 1, 125, 845, 'video', '00000000-0000-0000-0000-0000000000a1', '50000000-0000-0000-0000-000000000001')$$,
+              1, 1, 125, 845, 'video', '00000000-0000-0000-0000-0000000000a1', (select result_id from bout_result))$$,
     'admin can correct a result with a new row');
 
 select is((select sub_time_s from current_result where bout_id = '40000000-0000-0000-0000-000000000001'), 125,
@@ -148,6 +143,12 @@ select is((select sub_time_s from current_result where bout_id = '40000000-0000-
 
 select is((select count(*)::int from bout_result where bout_id = '40000000-0000-0000-0000-000000000001'), 2,
     'the original row is kept for the audit trail');
+
+select throws_like(
+    $$insert into bout_result (bout_id, method, winner_id, sub_period, sub_time_s, source, entered_by)
+      values ('40000000-0000-0000-0000-000000000003', 'submission', '30000000-0000-0000-0000-00000000000e',
+              1, 30, 'sheet', '00000000-0000-0000-0000-0000000000a1')$$,
+    '%submission_fields%', 'a submission needs a sub type');
 
 -- Overtime needs an OT length; and OT subs add up after regulation.
 select throws_like(

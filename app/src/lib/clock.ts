@@ -33,9 +33,10 @@ async function measureOffset(): Promise<number> {
 /**
  * Current server time, refreshed every `tickMs`. Measures again whenever the
  * page comes back to the front, since a phone can correct its clock while asleep.
+ * `read` gives the exact time right now, for capturing a tap between two ticks.
  * `synced` is false until the first measurement works; the phone's time is used until then.
  */
-export function useServerNow(tickMs: number): { now: Date; synced: boolean } {
+export function useServerNow(tickMs: number): { now: Date; synced: boolean; read: () => Date } {
   const [offset, setOffset] = useState<number | null>(null);
   const [local, setLocal] = useState(() => Date.now());
 
@@ -59,5 +60,9 @@ export function useServerNow(tickMs: number): { now: Date; synced: boolean } {
     };
   }, []);
 
-  return { now: new Date(local + (offset ?? 0)), synced: offset !== null };
+  return {
+    now: new Date(local + (offset ?? 0)),
+    synced: offset !== null,
+    read: () => new Date(Date.now() + (offset ?? 0)),
+  };
 }

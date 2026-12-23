@@ -12,9 +12,9 @@ export function formatClock(totalSeconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Period 1-3 -> "R1".."R3"; period 4 with 3 regulation periods -> "OT1". */
+/** Period 1-3 -> "R1".."R3"; period 4 with 3 regulation periods -> "OT" (there is only one). */
 export function periodLabel(period: number, regulationPeriods: number): string {
-  return period <= regulationPeriods ? `R${period}` : `OT${period - regulationPeriods}`;
+  return period <= regulationPeriods ? `R${period}` : 'OT';
 }
 
 /** Length in seconds of a period. Mirrors period_length_s in the database. */
@@ -49,13 +49,14 @@ function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** One-line result, e.g. "Rear naked choke · R2 1:47". Null if no result yet. */
+/** One-line result, e.g. "2–1 · Rear naked choke · R3 1:47". Null if no result yet. */
 export function resultLine(row: RunningOrderRow): string | null {
   switch (row.method) {
     case null:
       return null;
     case 'submission':
-      return `${capitalize(row.sub_name ?? 'Submission')} · ${periodLabel(row.sub_period ?? 1, row.regulation_periods)} ${formatClock(row.sub_time_s ?? 0)}`;
+      // Imported results have no rounds, so no score. An overtime win was 0–0 or 1–1 before it.
+      return `${row.wins_a === row.wins_b ? '' : `${scoreLine(row)} · `}${capitalize(row.sub_name ?? 'Submission')} · ${periodLabel(row.sub_period ?? 1, row.regulation_periods)} ${formatClock(row.sub_time_s ?? 0)}`;
     case 'draw':
       return 'Draw';
     case 'dq':
@@ -64,7 +65,54 @@ export function resultLine(row: RunningOrderRow): string | null {
       return 'Win by forfeit';
     case 'injury':
       return 'Injury stoppage';
+    case 'no_decision':
+      return 'No decision';
+    case 'ref_decision':
+      return 'Referee decision';
   }
+}
+
+/** Rounds won, the winner's (or leader's) first: "2–1". */
+function scoreLine(row: RunningOrderRow): string {
+  return `${Math.max(row.wins_a, row.wins_b)}–${Math.min(row.wins_a, row.wins_b)}`;
+}
+
+/** Finished rounds in order: "R1 Sam Rivera · armbar 1:47", "R2 draw". */
+export function roundLines(row: RunningOrderRow): string[] {
+  const lines: string[] = [];
+  for (let n = 1; n <= (row.current_period ?? 0); n++) {
+    const f = row.rounds.find((r) => r.period_no === n);
+    const label = periodLabel(n, row.regulation_periods);
+    if (f) {
+      const name = f.winner_id === row.athlete_a ? row.athlete_a_name : row.athlete_b_name;
+      lines.push(`${label} ${displayName(name)} · ${f.sub_name} ${formatClock(f.time_s)}`);
+    } else if (n < row.current_period! || (row.period_ended_at && !wasStopped(row))) {
+      lines.push(`${label} ${n > row.regulation_periods ? 'no submission' : 'draw'}`);
+    }
+  }
+  return lines;
+}
+
+/** A DQ, forfeit or injury cuts the last round short, so that round isn't a draw. */
+function wasStopped(row: RunningOrderRow): boolean {
+  return row.method === 'dq' || row.method === 'forfeit' || row.method === 'injury';
+}
+
+/**
+ * What ending the current round without a submission leads to, for the "are you
+ * sure" question. Null when the bout just goes on to the next round. The
+ * database decides for real (bout_outcome).
+ */
+export function endOfRoundOutcome(row: RunningOrderRow): string | null {
+  const n = row.current_period ?? 0;
+  if (n < row.regulation_periods) return null;
+  if (n > row.regulation_periods) {
+    return row.is_championship ? 'The referee then picks the winner.' : 'The bout ends as a no decision.';
+  }
+  if (row.wins_a !== row.wins_b) {
+    return `${displayName(row.wins_a > row.wins_b ? row.athlete_a_name : row.athlete_b_name)} wins the bout ${scoreLine(row)}.`;
+  }
+  return row.wins_a === 0 && !row.is_championship ? 'The bout ends as a draw.' : 'The bout goes to overtime.';
 }
 
 /** Which side won: 'a', 'b', or null (draw / no result). */

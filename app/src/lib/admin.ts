@@ -116,6 +116,7 @@ export interface NewBout {
   weight_lb: number | null;
   round_length_s: number;
   is_main_event: boolean;
+  is_championship: boolean;
 }
 
 export async function createBout(bout: NewBout): Promise<void> {
