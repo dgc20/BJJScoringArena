@@ -11,7 +11,7 @@ Design doc: https://claude.ai/code/artifact/658ee69b-469f-48df-a568-0d2496630006
 ## Stack
 
 - Supabase (Postgres, Auth, Realtime). All business rules live in the database.
-- React + Vite PWA in `app/` (public card view, staff login, admin card builder; scorer console to come). Deployed to GitHub Pages.
+- React + Vite PWA in `app/` (public card view, staff login, admin card builder, scorer queue and clock; result entry to come). Deployed to GitHub Pages.
 - Tests: pgTAP in `supabase/tests/`, run with `supabase test db`.
 
 ## Layout
@@ -23,8 +23,9 @@ supabase/
   seed.sql      # local-only sample data, never reaches production
 app/
   src/lib/        # supabase.ts (client), api.ts (public reads or demo data), auth.ts (login + role),
-                  # admin.ts (admin writes), schedule.ts + cardBuilder.ts (pure logic, unit tested)
-  src/pages/      # CardList, CardPage, admin/ (AdminGate = login + role check, AdminHome, AdminCard)
+                  # admin.ts (admin writes), scorer.ts (scorer_* functions), clock.ts (server time),
+                  # schedule.ts + cardBuilder.ts (pure logic, unit tested)
+  src/pages/      # CardList, CardPage, StaffGate (login + role check), admin/, scorer/
   src/components/ # BoutCard
 docs/
   project-guide.md   # this file (CLAUDE.md imports it)
@@ -66,7 +67,8 @@ These are the point of the project. A change that breaks one needs the user's ex
 
 - The app never enforces a rule on its own; it shows the database's `rule:` errors.
 - Public pages read `card_running_order`, never raw tables, so RLS on the view's tables decides what shows.
-- Staff pages sit under `/admin` inside `AdminGate`. Hiding a screen is a convenience; RLS is what stops a non-admin.
+- Staff pages sit under `/admin` (admins) and `/scorer` (all staff) inside `StaffGate`.
+- Anything that shows or captures match time uses `useServerNow` (`clock.ts`), never `Date.now()`: phone clocks are wrong by seconds. Hiding a screen is a convenience; RLS is what stops a non-admin.
 - Logic that can be pure (time estimates, labels) lives in `app/src/lib/` with unit tests.
 - Without Supabase env vars the app runs on demo data; keep demo data in `app/src/lib/demo.ts` realistic.
 
@@ -92,7 +94,7 @@ Done and merged:
 
 Next, in order:
 1. Connect Supabase: create the project, set repo variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` and secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_ID`, re-run `db-deploy` and `app`. Disable public sign-ups in Supabase Auth (only staff log in).
-2. Scorer console (`app/src/pages/scorer/`): card queue (login exists: `auth.ts`), period clock using `scorer_call_on_deck` / `scorer_start_period` / `scorer_end_period`, Tap button that captures period + time, result form (method, winner, sub type), undo window before save, offline queue. Pausing is in the schema: `scorer_pause_period` / `scorer_resume_period`, one `bout_pause` row per stoppage.
+2. Scorer console (`app/src/pages/scorer/`): queue and clock are done. Still to do: Tap button that captures period + time, result form (method, winner, sub type), undo window before save, offline queue.
 3. Admin console: building and publishing cards is done. Still to do: manage staff, edit athletes and consent, reorder bouts, enter video timestamps, corrections (new row superseding the old).
 4. Backfill from the Google Sheet (waiting on its column layout): import with `source = 'sheet'`, rows that break a rule go to a review file instead of being forced in.
 5. Analytics views: finish rate per card, finishes by round, time to finish by sub type, athlete records.

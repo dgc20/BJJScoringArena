@@ -1,7 +1,7 @@
 -- pgTAP tests for the public running order view.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(6);
 
 insert into venue (venue_id, name) values ('10000000-0000-0000-0000-000000000001', 'Test Gym');
 insert into card (card_id, venue_id, event_date, title, status) values
@@ -30,6 +30,9 @@ select is((select athlete_a_name from card_running_order), 'Alpha', 'consented a
 select is((select athlete_a_gym from card_running_order), 'Steel City BJJ', 'consented athlete gym is shown');
 select is((select athlete_b_name from card_running_order), null, 'non-consented athlete name is hidden');
 select is((select athlete_b_gym from card_running_order), null, 'non-consented athlete gym is hidden');
+
+select ok(abs(extract(epoch from server_time() - clock_timestamp())) < 1,
+    'public can read the server time, for the live clock');
 
 select * from finish();
 rollback;

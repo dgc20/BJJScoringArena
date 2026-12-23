@@ -3,8 +3,10 @@ import { isDemo } from './lib/supabase';
 import { CardList } from './pages/CardList';
 import { CardPage } from './pages/CardPage';
 import { AdminCard } from './pages/admin/AdminCard';
-import { AdminGate } from './pages/admin/AdminGate';
 import { AdminHome } from './pages/admin/AdminHome';
+import { ScorerCard } from './pages/scorer/ScorerCard';
+import { ScorerHome } from './pages/scorer/ScorerHome';
+import { StaffGate } from './pages/StaffGate';
 
 // A failed login link comes back as ?error=...#error=..., which is no page of
 // ours. Send it to the login screen, which explains what went wrong.
@@ -19,9 +21,13 @@ export function App() {
       <Routes>
         <Route path="/" element={<CardList />} />
         <Route path="/card/:cardId" element={<CardPage />} />
-        <Route path="/admin" element={<AdminGate />}>
+        <Route path="/admin" element={<StaffGate adminOnly />}>
           <Route index element={<AdminHome />} />
           <Route path="card/:cardId" element={<AdminCard />} />
+        </Route>
+        <Route path="/scorer" element={<StaffGate />}>
+          <Route index element={<ScorerHome />} />
+          <Route path="card/:cardId" element={<ScorerCard />} />
         </Route>
         <Route path="*" element={<CardList />} />
       </Routes>

@@ -59,7 +59,8 @@ export async function sendLoginLink(email: string): Promise<void> {
     email,
     options: {
       shouldCreateUser: false,
-      emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}#/admin`,
+      // Come back to the page they were opening, e.g. the scorer console.
+      emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}${window.location.hash}`,
     },
   });
   if (error?.code === 'otp_disabled') throw new Error('This email has no staff account. Ask an admin to add you.');

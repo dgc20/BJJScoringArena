@@ -6,6 +6,8 @@ import {
   formatClock,
   periodElapsedSeconds,
   periodLabel,
+  periodLength,
+  periodState,
   resultLine,
   winnerSide,
 } from './schedule';
@@ -97,6 +99,23 @@ describe('match clock', () => {
   it('stays between zero and the period length', () => {
     expect(periodElapsedSeconds(bout(1, live), new Date('2027-01-10T18:59:59Z'))).toBe(0);
     expect(periodElapsedSeconds(bout(1, live), new Date('2027-01-10T20:00:00Z'))).toBe(300);
+  });
+});
+
+describe('period state', () => {
+  const started = { current_period: 1, period_started_at: '2027-01-10T19:00:00Z' };
+  const at = '2027-01-10T19:01:00Z';
+
+  it('goes ready, running, paused, break', () => {
+    expect(periodState(bout(1))).toBe('ready');
+    expect(periodState(bout(1, started))).toBe('running');
+    expect(periodState(bout(1, { ...started, period_paused_at: at }))).toBe('paused');
+    expect(periodState(bout(1, { ...started, period_ended_at: at }))).toBe('break');
+  });
+
+  it('uses the overtime length after regulation', () => {
+    expect(periodLength(bout(1, { ot_length_s: 120 }), 3)).toBe(300);
+    expect(periodLength(bout(1, { ot_length_s: 120 }), 4)).toBe(120);
   });
 });
 

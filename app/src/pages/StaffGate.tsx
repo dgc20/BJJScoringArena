@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Outlet } from 'react-router-dom';
-import { isDemo } from '../../lib/supabase';
-import { sendLoginLink, signOut, useAuth } from '../../lib/auth';
+import { isDemo } from '../lib/supabase';
+import { sendLoginLink, signOut, useAuth } from '../lib/auth';
 
-/** Wraps every admin page: login form, role check, then the page itself. */
-export function AdminGate() {
+/** Wraps every staff page: login form, role check, then the page itself. */
+export function StaffGate({ adminOnly = false }: { adminOnly?: boolean }) {
   const auth = useAuth();
 
-  if (isDemo) return <Shell><p>The admin pages need the league database, which isn't connected yet.</p></Shell>;
+  if (isDemo) return <Shell><p>The staff pages need the league database, which isn't connected yet.</p></Shell>;
   if (auth.status === 'loading') return <Shell><p className="muted">Loading…</p></Shell>;
   if (auth.status === 'error') return <Shell><p className="error">Couldn't check your role: {auth.message}</p></Shell>;
   if (auth.status === 'signed_out') return <Shell><LoginForm /></Shell>;
@@ -16,13 +16,17 @@ export function AdminGate() {
     <>
       <div className="staff-bar">
         <span>{auth.email}{auth.role && ` · ${auth.role}`}</span>
+        <nav>
+          {auth.role === 'admin' && <Link to="/admin">Cards</Link>}
+          {auth.role && <Link to="/scorer">Scorer</Link>}
+        </nav>
         <button type="button" className="link-button" onClick={() => void signOut()}>Sign out</button>
       </div>
-      {auth.role === 'admin' ? (
-        <Outlet />
+      {auth.role === 'admin' || (auth.role && !adminOnly) ? (
+        <Outlet context={auth.role} />
       ) : (
         <Shell>
-          <p>Only admins can build cards. {auth.role ? 'You are signed in as a scorer.' : 'This account has no staff role yet.'}</p>
+          {auth.role ? <p>Only admins can build cards. <Link to="/scorer">Open the scorer console</Link></p> : <p>This account has no staff role yet.</p>}
         </Shell>
       )}
     </>

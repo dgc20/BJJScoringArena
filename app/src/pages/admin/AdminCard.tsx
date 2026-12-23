@@ -72,6 +72,7 @@ export function AdminCard() {
         {card.status === 'published' && (
           <>
             <Link to={`/card/${cardId}`}>View public page</Link>
+            <Link to={`/scorer/card/${cardId}`}>Score this card</Link>
             <button type="button" className="secondary" disabled={busy} onClick={() => void run(() => setCardStatus(cardId, 'published', 'draft'))}>
               Unpublish
             </button>
