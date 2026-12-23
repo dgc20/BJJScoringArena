@@ -169,3 +169,19 @@ a { color: var(--ondeck); }
 .clock-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 14px; }
 .clock-buttons button { padding: 18px 12px; font-size: 1.15rem; }
 .close-card { margin-top: 32px; }
+
+/* Entering a result */
+.page button.tap { width: 100%; margin-top: 16px; padding: 30px; font-size: 2.2rem; letter-spacing: 0.08em; background: var(--live); color: #fff; }
+.page button.big { width: 100%; padding: 18px; font-size: 1.15rem; }
+.page button.other-result { margin-top: 18px; padding: 8px; background: none; color: var(--ondeck); font-weight: 500; }
+.result-form { margin-top: 16px; }
+.result-form.form { text-align: left; }
+.result-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.result-form legend { padding: 0 0 4px; font-size: 0.85rem; color: var(--muted); }
+.result-form p + button { margin-top: 12px; }
+.result-summary { font-size: 1.3rem; font-weight: 700; }
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.choices.two { grid-template-columns: 1fr 1fr; }
+.page button.choice { padding: 12px 6px; background: var(--bg); border-color: var(--border); color: var(--text); overflow-wrap: anywhere; }
+.page button.choice[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #1a1400; }
+.time-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }

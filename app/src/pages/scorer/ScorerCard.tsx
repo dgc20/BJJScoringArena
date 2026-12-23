@@ -4,11 +4,14 @@ import { setCardStatus } from '../../lib/admin';
 import { getCard, getRunningOrder, subscribeToCard } from '../../lib/api';
 import type { StaffRole } from '../../lib/auth';
 import { useServerNow } from '../../lib/clock';
-import { formatClock, periodElapsedSeconds, periodLabel, periodLength, periodState } from '../../lib/schedule';
-import { callOnDeck, endPeriod, pausePeriod, resumePeriod, startPeriod } from '../../lib/scorer';
-import type { Card, RunningOrderRow } from '../../lib/types';
+import { draftAt, loadDraft, storeDraft, type ResultDraft } from '../../lib/result';
+import { formatClock, periodElapsedSeconds, periodLabel, periodLength, periodState, resultLine, winnerSide } from '../../lib/schedule';
+import { callOnDeck, endPeriod, pausePeriod, resumePeriod, saveResult, startPeriod } from '../../lib/scorer';
+import type { Card, ResultMethod, RunningOrderRow } from '../../lib/types';
+import { ResultForm } from './ResultForm';
 
-type Run = (action: () => Promise<unknown>) => void;
+/** Resolves to whether the action itself worked. */
+type Run = (action: () => Promise<unknown>) => Promise<boolean>;
 
 export function ScorerCard() {
   const { cardId = '' } = useParams();
@@ -35,15 +38,20 @@ export function ScorerCard() {
     return subscribeToCard(cardId, refresh);
   }, [cardId, reload]);
 
-  const run: Run = (action) => {
+  const run: Run = async (action) => {
     setBusy(true);
     setError(null);
-    void action()
-      .catch((e: Error) => setError(e.message))
-      // Reload after a failure too: the action may have worked and only the answer got lost.
-      .then(reload)
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setBusy(false));
+    let ok = true;
+    try {
+      await action();
+    } catch (e) {
+      ok = false;
+      setError((e as Error).message);
+    }
+    // Reload after a failure too: the action may have worked and only the answer got lost.
+    await reload().catch((e: Error) => setError(e.message));
+    setBusy(false);
+    return ok;
   };
 
   if (card === undefined) {
@@ -66,7 +74,7 @@ export function ScorerCard() {
 
       {card.status === 'published' && (
         role === 'admin' ? (
-          <p><button type="button" disabled={busy} onClick={() => run(() => setCardStatus(cardId, 'published', 'live'))}>Start card</button></p>
+          <p><button type="button" disabled={busy} onClick={() => void run(() => setCardStatus(cardId, 'published', 'live'))}>Start card</button></p>
         ) : (
           <p>An admin has to start this card before you can score it.</p>
         )
@@ -82,9 +90,10 @@ export function ScorerCard() {
             <span>
               <strong>{r.bout_order}. {r.athlete_a_name} vs {r.athlete_b_name}</strong>
               <span className={`pill pill-${r.status}`}>{r.status.replace('_', ' ')}</span>
+              {r.method && <span className="muted">{resultText(r)}</span>}
             </span>
             {live && r.status === 'scheduled' && (
-              <button type="button" className="secondary" disabled={busy} aria-label={`Call bout ${r.bout_order} on deck`} onClick={() => run(() => callOnDeck(r.bout_id))}>
+              <button type="button" className="secondary" disabled={busy} aria-label={`Call bout ${r.bout_order} on deck`} onClick={() => void run(() => callOnDeck(r.bout_id))}>
                 On deck
               </button>
             )}
@@ -99,7 +108,7 @@ export function ScorerCard() {
             className="secondary"
             disabled={busy}
             onClick={() => {
-              if (window.confirm('Close this card? Nobody can score it after that.')) run(() => setCardStatus(cardId, 'live', 'closed'));
+              if (window.confirm('Close this card? Nobody can score it after that.')) void run(() => setCardStatus(cardId, 'live', 'closed'));
             }}
           >
             Close card
@@ -110,8 +119,16 @@ export function ScorerCard() {
   );
 }
 
+/** "Ann · Armbar · R2 1:47" or "Draw". */
+function resultText(r: RunningOrderRow): string {
+  const side = winnerSide(r);
+  const winner = side === 'a' ? r.athlete_a_name : side === 'b' ? r.athlete_b_name : null;
+  return [winner, resultLine(r)].filter(Boolean).join(' · ');
+}
+
 function BoutClock({ row, busy, run }: { row: RunningOrderRow; busy: boolean; run: Run }) {
-  const { now, synced } = useServerNow(200);
+  const { now, synced, read } = useServerNow(200);
+  const [draft, setDraft] = useState<ResultDraft | null>(() => loadDraft(row.bout_id));
   const state = periodState(row);
   const elapsed = periodElapsedSeconds(row, now) ?? 0;
   const label = (n: number) => periodLabel(n, row.regulation_periods);
@@ -124,7 +141,21 @@ function BoutClock({ row, busy, run }: { row: RunningOrderRow; busy: boolean; ru
   function end() {
     const early = elapsed < length;
     if (early && !window.confirm(`Only ${formatClock(elapsed)} of ${formatClock(length)} has passed. End ${label(row.current_period!)} now? This can't be undone.`)) return;
-    run(() => endPeriod(row.bout_id));
+    void run(() => endPeriod(row.bout_id));
+  }
+
+  function change(d: ResultDraft | null) {
+    setDraft(d);
+    storeDraft(row.bout_id, d);
+  }
+
+  // The clock itself keeps running: if the tap was a mistake, no match time is lost.
+  const finish = (method: ResultMethod | null) => change(draftAt(row, read(), method));
+
+  async function save(): Promise<boolean> {
+    const ok = await run(() => saveResult(row.bout_id, draft!));
+    if (ok) storeDraft(row.bout_id, null);
+    return ok;
   }
 
   return (
@@ -148,15 +179,25 @@ function BoutClock({ row, busy, run }: { row: RunningOrderRow; busy: boolean; ru
       )}
       {!synced && <p className="error">Clock not synced with the server yet, so it may be off by a few seconds.</p>}
 
+      {draft ? (
+        <ResultForm row={row} draft={draft} onChange={change} onDiscard={() => change(null)} onSave={save} />
+      ) : (
+      <>
+      {(state === 'running' || state === 'paused') && (
+        <button type="button" className="tap" onClick={() => finish('submission')}>TAP</button>
+      )}
       <div className="clock-buttons">
-        {state === 'running' && <button type="button" disabled={busy} onClick={() => run(() => pausePeriod(row.bout_id))}>Pause</button>}
-        {state === 'paused' && <button type="button" disabled={busy} onClick={() => run(() => resumePeriod(row.bout_id))}>Resume</button>}
+        {state === 'running' && <button type="button" disabled={busy} onClick={() => void run(() => pausePeriod(row.bout_id))}>Pause</button>}
+        {state === 'paused' && <button type="button" disabled={busy} onClick={() => void run(() => resumePeriod(row.bout_id))}>Resume</button>}
         {(state === 'running' || state === 'paused') && <button type="button" className="secondary" disabled={busy} onClick={end}>End {label(row.current_period!)}</button>}
         {(state === 'ready' || state === 'break') && canStart && (
-          <button type="button" disabled={busy} onClick={() => run(() => startPeriod(row.bout_id))}>Start {label(nextNo)}</button>
+          <button type="button" disabled={busy} onClick={() => void run(() => startPeriod(row.bout_id))}>Start {label(nextNo)}</button>
         )}
       </div>
       {state === 'break' && !canStart && <p className="muted">Regulation is over, and this bout has no overtime length set.</p>}
+      {state !== 'ready' && <button type="button" className="link-button other-result" onClick={() => finish(null)}>Other result (draw, DQ, injury…)</button>}
+      </>
+      )}
     </section>
   );
 }

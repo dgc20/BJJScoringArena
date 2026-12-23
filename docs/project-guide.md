@@ -11,7 +11,7 @@ Design doc: https://claude.ai/code/artifact/658ee69b-469f-48df-a568-0d2496630006
 ## Stack
 
 - Supabase (Postgres, Auth, Realtime). All business rules live in the database.
-- React + Vite PWA in `app/` (public card view, staff login, admin card builder, scorer queue and clock; result entry to come). Deployed to GitHub Pages.
+- React + Vite PWA in `app/` (public card view, staff login, admin card builder, scorer console). Deployed to GitHub Pages.
 - Tests: pgTAP in `supabase/tests/`, run with `supabase test db`.
 
 ## Layout
@@ -24,7 +24,7 @@ supabase/
 app/
   src/lib/        # supabase.ts (client), api.ts (public reads or demo data), auth.ts (login + role),
                   # admin.ts (admin writes), scorer.ts (scorer_* functions), clock.ts (server time),
-                  # schedule.ts + cardBuilder.ts (pure logic, unit tested)
+                  # schedule.ts + cardBuilder.ts + result.ts (pure logic, unit tested)
   src/pages/      # CardList, CardPage, StaffGate (login + role check), admin/, scorer/
   src/components/ # BoutCard
 docs/
@@ -94,7 +94,7 @@ Done and merged:
 
 Next, in order:
 1. Connect Supabase: create the project, set repo variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` and secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_ID`, re-run `db-deploy` and `app`. Disable public sign-ups in Supabase Auth (only staff log in).
-2. Scorer console (`app/src/pages/scorer/`): queue and clock are done. Still to do: Tap button that captures period + time, result form (method, winner, sub type), undo window before save, offline queue.
+2. Scorer console (`app/src/pages/scorer/`): queue, clock, Tap button, result form and undo countdown are done. Still to do: offline queue.
 3. Admin console: building and publishing cards is done. Still to do: manage staff, edit athletes and consent, reorder bouts, enter video timestamps, corrections (new row superseding the old).
 4. Backfill from the Google Sheet (waiting on its column layout): import with `source = 'sheet'`, rows that break a rule go to a review file instead of being forced in.
 5. Analytics views: finish rate per card, finishes by round, time to finish by sub type, athlete records.
