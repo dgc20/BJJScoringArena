@@ -52,3 +52,11 @@ export interface RunningOrderRow {
   period_paused_at: string | null; // set while the clock is stopped
   period_paused_s: number; // finished pauses in the current period
 }
+
+/** An athlete as the card builder lists them. */
+export interface AthleteOption {
+  athlete_id: string;
+  display_name: string;
+  consent_publish: boolean;
+  gym: string | null; // current gym
+}

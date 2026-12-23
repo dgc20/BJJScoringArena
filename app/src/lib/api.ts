@@ -2,18 +2,10 @@
 //   - Supabase, when VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set
 //   - demo data, when they aren't (so the page can be previewed before the
 //     Supabase project exists)
-// The anon key is safe in the browser: row-level security decides what it can read.
 
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { demoCards, demoRunningOrder } from './demo';
+import { supabase } from './supabase';
 import type { Card, RunningOrderRow } from './types';
-
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-
-export const isDemo = !url || !anonKey;
-
-const supabase: SupabaseClient | null = isDemo ? null : createClient(url!, anonKey!);
 
 const CARD_SELECT = 'card_id, title, event_date, status, venue:venue_id (venue_id, name, address, map_url)';
 
@@ -58,7 +50,8 @@ export function subscribeToCard(cardId: string, onChange: () => void): () => voi
     const t = setInterval(onChange, 1000);
     return () => clearInterval(t);
   }
-  const channel = supabase
+  const client = supabase; // keeps the non-null type inside the cleanup function
+  const channel = client
     .channel(`card-${cardId}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'bout', filter: `card_id=eq.${cardId}` }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'card', filter: `card_id=eq.${cardId}` }, onChange)
@@ -69,6 +62,6 @@ export function subscribeToCard(cardId: string, onChange: () => void): () => voi
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bout_result' }, onChange)
     .subscribe();
   return () => {
-    void supabase.removeChannel(channel);
+    void client.removeChannel(channel);
   };
 }
