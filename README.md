@@ -28,6 +28,22 @@ Public card view: https://dgc20.github.io/BJJScoringArena/ (demo data until Supa
 cd app && npm install && npm run dev
 ```
 
+## Staff login
+
+Staff sign in at `#/admin` with a link sent by email. One-time setup in the Supabase dashboard:
+
+1. Authentication > URL Configuration: set the Site URL to `https://dgc20.github.io/BJJScoringArena/`.
+2. Authentication > Sign In / Providers: turn off new user sign-ups.
+3. Authentication > Users: add each staff member by email.
+4. SQL editor, once per person (`admin` or `scorer`):
+
+```sql
+insert into staff (user_id, role)
+select id, 'admin' from auth.users where email = 'you@example.com';
+```
+
+Supabase's built-in email only reaches members of your Supabase organization. Set up custom SMTP before inviting anyone else.
+
 ## Working with Claude Code
 
 Project rules are in `docs/project-guide.md`, and `CLAUDE.md` imports it.
