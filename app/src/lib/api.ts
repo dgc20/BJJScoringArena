@@ -36,7 +36,15 @@ export async function getRunningOrder(cardId: string): Promise<RunningOrderRow[]
     .eq('card_id', cardId)
     .order('bout_order');
   if (error) throw error;
-  return data as RunningOrderRow[];
+  // Defaults cover the minutes of a deploy when the app is newer than the database.
+  return (data as RunningOrderRow[]).map((r) => ({
+    ...r,
+    is_championship: r.is_championship ?? false,
+    wins_a: r.wins_a ?? 0,
+    wins_b: r.wins_b ?? 0,
+    next_step: r.next_step ?? 'round',
+    rounds: r.rounds ?? [],
+  }));
 }
 
 /**
@@ -59,6 +67,7 @@ export function subscribeToCard(cardId: string, onChange: () => void): () => voi
     // RLS still limits these events to rows the viewer may see.
     .on('postgres_changes', { event: '*', schema: 'public', table: 'bout_period' }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'bout_pause' }, onChange)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'round_finish' }, onChange)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bout_result' }, onChange)
     .subscribe();
   return () => {

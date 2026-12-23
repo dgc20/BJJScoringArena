@@ -4,10 +4,10 @@ import { setCardStatus } from '../../lib/admin';
 import { getCard, getRunningOrder, subscribeToCard } from '../../lib/api';
 import type { StaffRole } from '../../lib/auth';
 import { useServerNow } from '../../lib/clock';
-import { draftAt, loadDraft, storeDraft, type ResultDraft } from '../../lib/result';
-import { formatClock, periodElapsedSeconds, periodLabel, periodLength, periodState, resultLine, winnerSide } from '../../lib/schedule';
-import { callOnDeck, endPeriod, pausePeriod, resumePeriod, saveResult, startPeriod } from '../../lib/scorer';
-import type { Card, ResultMethod, RunningOrderRow } from '../../lib/types';
+import { draftAt, isStale, loadDraft, storeDraft, type DraftMethod, type ResultDraft } from '../../lib/result';
+import { displayName, endOfRoundOutcome, formatClock, periodElapsedSeconds, periodLabel, periodLength, periodState, resultLine, roundLines, winnerSide } from '../../lib/schedule';
+import { callOnDeck, endPeriod, pausePeriod, resumePeriod, saveDraft, startPeriod } from '../../lib/scorer';
+import type { Card, RunningOrderRow } from '../../lib/types';
 import { ResultForm } from './ResultForm';
 
 /** Resolves to whether the action itself worked. */
@@ -119,7 +119,7 @@ export function ScorerCard() {
   );
 }
 
-/** "Ann · Armbar · R2 1:47" or "Draw". */
+/** "Ann · 2–0 · Armbar · R2 1:47" or "Draw". */
 function resultText(r: RunningOrderRow): string {
   const side = winnerSide(r);
   const winner = side === 'a' ? r.athlete_a_name : side === 'b' ? r.athlete_b_name : null;
@@ -128,19 +128,26 @@ function resultText(r: RunningOrderRow): string {
 
 function BoutClock({ row, busy, run }: { row: RunningOrderRow; busy: boolean; run: Run }) {
   const { now, synced, read } = useServerNow(200);
-  const [draft, setDraft] = useState<ResultDraft | null>(() => loadDraft(row.bout_id));
+  const [stored, setDraft] = useState<ResultDraft | null>(() => loadDraft(row.bout_id));
+  const draft = stored && !isStale(stored, row) ? stored : null;
+  const rounds = roundLines(row);
   const state = periodState(row);
   const elapsed = periodElapsedSeconds(row, now) ?? 0;
   const label = (n: number) => periodLabel(n, row.regulation_periods);
   const nextNo = (row.current_period ?? 0) + 1;
-  // Overtime needs a length, which stays empty until the league picks a format.
-  const canStart = nextNo <= row.regulation_periods || row.ot_length_s !== null;
+  const canStart = row.next_step === 'round' || row.next_step === 'overtime';
+  const missedTap = state === 'break' && !row.rounds.some((r) => r.period_no === row.current_period);
   const length = row.current_period ? periodLength(row, row.current_period) : row.round_length_s;
   const timeUp = (state === 'running' || state === 'paused') && elapsed >= length;
 
   function end() {
-    const early = elapsed < length;
-    if (early && !window.confirm(`Only ${formatClock(elapsed)} of ${formatClock(length)} has passed. End ${label(row.current_period!)} now? This can't be undone.`)) return;
+    const name = label(row.current_period!);
+    const questions = [
+      elapsed < length && `Only ${formatClock(elapsed)} of ${formatClock(length)} has passed.`,
+      endOfRoundOutcome(row),
+    ].filter(Boolean);
+    // Ask whenever the round is cut short or its end settles something.
+    if (questions.length && !window.confirm(`End ${name} with no submission? ${questions.join(' ')} This can't be undone.`)) return;
     void run(() => endPeriod(row.bout_id));
   }
 
@@ -150,19 +157,25 @@ function BoutClock({ row, busy, run }: { row: RunningOrderRow; busy: boolean; ru
   }
 
   // The clock itself keeps running: if the tap was a mistake, no match time is lost.
-  const finish = (method: ResultMethod | null) => change(draftAt(row, read(), method));
+  const finish = (method: DraftMethod | null) => change(draftAt(row, read(), method));
 
   async function save(): Promise<boolean> {
-    const ok = await run(() => saveResult(row.bout_id, draft!));
-    if (ok) storeDraft(row.bout_id, null);
+    const ok = await run(() => saveDraft(row.bout_id, draft!));
+    if (ok) change(null);
     return ok;
   }
 
   return (
     <section className={`panel clock clock-${state}`} aria-label="Match clock">
       <h2>Bout {row.bout_order}: {row.athlete_a_name} vs {row.athlete_b_name}</h2>
+      {row.is_championship && <p className="muted">Championship bout</p>}
       {state !== 'ready' && (
         <>
+          <p className="score" aria-label="Rounds won">
+            <span>{displayName(row.athlete_a_name)}</span>
+            <strong>{row.wins_a} – {row.wins_b}</strong>
+            <span>{displayName(row.athlete_b_name)}</span>
+          </p>
           <p className="clock-label">
             {label(row.current_period!)}
             {state === 'paused' && ' · paused'}
@@ -194,10 +207,16 @@ function BoutClock({ row, busy, run }: { row: RunningOrderRow; busy: boolean; ru
           <button type="button" disabled={busy} onClick={() => void run(() => startPeriod(row.bout_id))}>Start {label(nextNo)}</button>
         )}
       </div>
-      {state === 'break' && !canStart && <p className="muted">Regulation is over, and this bout has no overtime length set.</p>}
-      {state !== 'ready' && <button type="button" className="link-button other-result" onClick={() => finish(null)}>Other result (draw, DQ, injury…)</button>}
+      {row.next_step === 'ref_decision' && (
+        <button type="button" className="big" onClick={() => finish('ref_decision')}>Enter referee decision</button>
+      )}
+      {state !== 'ready' && <button type="button" className="link-button other-result" onClick={() => finish(null)}>DQ, forfeit or injury</button>}
+      {missedTap && (
+        <button type="button" className="link-button other-result" onClick={() => finish('submission')}>Missed a tap in {label(row.current_period!)}?</button>
+      )}
       </>
       )}
+      {rounds.length > 0 && <ul className="rounds" aria-label="Rounds">{rounds.map((line) => <li key={line}>{line}</li>)}</ul>}
     </section>
   );
 }

@@ -89,7 +89,7 @@ export function AdminCard() {
             <span>
               <strong>{r.bout_order}. {r.athlete_a_name} vs {r.athlete_b_name}</strong>
               <span className="muted">
-                {[r.is_main_event && 'Main event', r.weight_lb && `${r.weight_lb} lb`, `${r.regulation_periods} × ${r.round_length_s / 60} min`]
+                {[r.is_main_event && 'Main event', r.is_championship && 'Championship', r.weight_lb && `${r.weight_lb} lb`, `${r.regulation_periods} × ${r.round_length_s / 60} min`]
                   .filter(Boolean)
                   .join(' · ')}
               </span>
@@ -133,6 +133,7 @@ function NewBoutForm(props: { cardId: string; rows: RunningOrderRow[]; athletes:
   const [weight, setWeight] = useState('');
   const [minutes, setMinutes] = useState('5');
   const [main, setMain] = useState(false);
+  const [championship, setChampionship] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -147,6 +148,7 @@ function NewBoutForm(props: { cardId: string; rows: RunningOrderRow[]; athletes:
         weight_lb: weight ? Number(weight) : null,
         round_length_s: Math.round(Number(minutes) * 60),
         is_main_event: main,
+        is_championship: championship,
       }),
     );
     if (!ok) return;
@@ -157,6 +159,7 @@ function NewBoutForm(props: { cardId: string; rows: RunningOrderRow[]; athletes:
     setBeltB('');
     setWeight('');
     setMain(false);
+    setChampionship(false);
   }
 
   const athleteSelect = (label: string, value: string, set: (v: string) => void, other: string) => (
@@ -190,6 +193,7 @@ function NewBoutForm(props: { cardId: string; rows: RunningOrderRow[]; athletes:
       <label>Weight in lb (optional)<input type="number" min="1" max="999" step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} /></label>
       <label>Round length in minutes<input type="number" required min="0.5" step="0.5" value={minutes} onChange={(e) => setMinutes(e.target.value)} /></label>
       <label className="check"><input type="checkbox" checked={main} onChange={(e) => setMain(e.target.checked)} /> Main event</label>
+      <label className="check"><input type="checkbox" checked={championship} onChange={(e) => setChampionship(e.target.checked)} /> Championship bout (overtime if nobody leads, then a referee decision)</label>
       <button type="submit" disabled={props.busy}>Add bout</button>
     </form>
   );

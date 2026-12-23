@@ -3,7 +3,17 @@
 
 export type CardStatus = 'draft' | 'published' | 'live' | 'closed';
 export type BoutStatus = 'scheduled' | 'on_deck' | 'live' | 'final' | 'cancelled';
-export type ResultMethod = 'submission' | 'draw' | 'dq' | 'forfeit' | 'injury';
+export type ResultMethod = 'submission' | 'draw' | 'dq' | 'forfeit' | 'injury' | 'no_decision' | 'ref_decision';
+/** What the bout format calls for next. Decided by bout_outcome() in the database. */
+export type NextStep = 'round' | 'overtime' | 'ref_decision' | 'done';
+
+/** A submission that won a round. A round without one is a drawn round. */
+export interface RoundFinish {
+  period_no: number;
+  winner_id: string;
+  sub_name: string;
+  time_s: number;
+}
 
 export interface Venue {
   venue_id: string;
@@ -51,6 +61,11 @@ export interface RunningOrderRow {
   sub_time_s: number | null;
   period_paused_at: string | null; // set while the clock is stopped
   period_paused_s: number; // finished pauses in the current period
+  is_championship: boolean;
+  wins_a: number; // regulation rounds won
+  wins_b: number;
+  next_step: NextStep;
+  rounds: RoundFinish[];
 }
 
 /** An athlete as the card builder lists them. */

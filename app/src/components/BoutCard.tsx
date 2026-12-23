@@ -1,4 +1,4 @@
-import { displayName, formatClock, periodElapsedSeconds, periodLabel, resultLine, winnerSide } from '../lib/schedule';
+import { displayName, formatClock, periodElapsedSeconds, periodLabel, resultLine, roundLines, winnerSide } from '../lib/schedule';
 import type { RunningOrderRow } from '../lib/types';
 
 interface Props {
@@ -19,6 +19,7 @@ const STATUS_LABEL: Record<RunningOrderRow['status'], string> = {
 export function BoutCard({ row, now, estimate, highlighted }: Props) {
   const winner = winnerSide(row);
   const result = resultLine(row);
+  const rounds = roundLines(row);
 
   return (
     <li
@@ -26,7 +27,9 @@ export function BoutCard({ row, now, estimate, highlighted }: Props) {
       className={`bout bout-${row.status}${highlighted ? ' bout-highlight' : ''}${row.is_main_event ? ' bout-main' : ''}`}
     >
       <div className="bout-top">
-        <span className="bout-order">{row.is_main_event ? 'Main event' : `Bout ${row.bout_order}`}</span>
+        <span className="bout-order">
+          {[row.is_main_event ? 'Main event' : `Bout ${row.bout_order}`, row.is_championship && 'Championship'].filter(Boolean).join(' · ')}
+        </span>
         <span className={`pill pill-${row.status}`}>{STATUS_LABEL[row.status]}</span>
       </div>
 
@@ -47,6 +50,11 @@ export function BoutCard({ row, now, estimate, highlighted }: Props) {
           </span>
         )}
       </div>
+      {rounds.length > 0 && (
+        <ul className="rounds" aria-label="Rounds">
+          {rounds.map((line) => <li key={line}>{line}</li>)}
+        </ul>
+      )}
     </li>
   );
 }
@@ -70,7 +78,10 @@ function LiveClock({ row, now }: { row: RunningOrderRow; now: Date }) {
   const elapsed = periodElapsedSeconds(row, now);
   if (!row.current_period || elapsed === null) return <span className="live">Starting</span>;
   const label = periodLabel(row.current_period, row.regulation_periods);
-  if (row.period_ended_at) return <span className="live">{label} ended · break</span>;
+  if (row.period_ended_at) {
+    const next = row.next_step === 'overtime' ? 'overtime next' : row.next_step === 'ref_decision' ? 'referee decision' : 'break';
+    return <span className="live">{label} ended · {next}</span>;
+  }
   if (row.period_paused_at) return <span className="live">{label} {formatClock(elapsed)} · paused</span>;
   return (
     <span className="live">

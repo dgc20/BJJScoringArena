@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   averageBoutSeconds,
   boutsAhead,
+  endOfRoundOutcome,
   estimateStarts,
   formatClock,
   periodElapsedSeconds,
@@ -9,6 +10,7 @@ import {
   periodLength,
   periodState,
   resultLine,
+  roundLines,
   winnerSide,
 } from './schedule';
 import type { RunningOrderRow } from './types';
@@ -45,6 +47,11 @@ function bout(order: number, over: Partial<RunningOrderRow> = {}): RunningOrderR
     sub_time_s: null,
     period_paused_at: null,
     period_paused_s: 0,
+    is_championship: false,
+    wins_a: 0,
+    wins_b: 0,
+    next_step: 'round',
+    rounds: [],
     ...over,
   };
 }
@@ -57,7 +64,7 @@ describe('labels', () => {
 
   it('labels regulation and overtime periods', () => {
     expect(periodLabel(2, 3)).toBe('R2');
-    expect(periodLabel(4, 3)).toBe('OT1');
+    expect(periodLabel(4, 3)).toBe('OT');
   });
 
   it('writes a submission result line', () => {
@@ -99,6 +106,36 @@ describe('match clock', () => {
   it('stays between zero and the period length', () => {
     expect(periodElapsedSeconds(bout(1, live), new Date('2027-01-10T18:59:59Z'))).toBe(0);
     expect(periodElapsedSeconds(bout(1, live), new Date('2027-01-10T20:00:00Z'))).toBe(300);
+  });
+});
+
+describe('rounds', () => {
+  const armbar = { period_no: 1, winner_id: 'a1', sub_name: 'armbar', time_s: 107 };
+
+  it('puts the round score in front of a win, but not of an overtime win', () => {
+    const win = { method: 'submission', sub_name: 'armbar', sub_period: 3, sub_time_s: 107 } as const;
+    expect(resultLine(bout(1, { ...win, wins_a: 1, wins_b: 2 }))).toBe('2–1 · Armbar · R3 1:47');
+    expect(resultLine(bout(1, { ...win, wins_a: 1, wins_b: 1, sub_period: 4 }))).toBe('Armbar · OT 1:47');
+    expect(resultLine(bout(1, { method: 'no_decision' }))).toBe('No decision');
+    expect(resultLine(bout(1, { method: 'ref_decision' }))).toBe('Referee decision');
+  });
+
+  it('lists finished rounds only', () => {
+    const at = '2027-01-10T19:05:00Z';
+    expect(roundLines(bout(1, { current_period: 3, rounds: [armbar] }))).toEqual(['R1 A · armbar 1:47', 'R2 draw']);
+    expect(roundLines(bout(1, { current_period: 2, period_ended_at: at }))).toEqual(['R1 draw', 'R2 draw']);
+    expect(roundLines(bout(1, { current_period: 2, period_ended_at: at, method: 'dq' }))).toEqual(['R1 draw']);
+  });
+
+  it('says what an empty last round leads to', () => {
+    const end = (over: Partial<RunningOrderRow>) => endOfRoundOutcome(bout(1, { current_period: 3, ...over }));
+    expect(end({ current_period: 2 })).toBeNull();
+    expect(end({})).toMatch(/draw/);
+    expect(end({ is_championship: true })).toMatch(/overtime/);
+    expect(end({ wins_a: 1, wins_b: 1 })).toMatch(/overtime/);
+    expect(end({ wins_b: 1, is_championship: true })).toBe('B wins the bout 1–0.');
+    expect(end({ current_period: 4 })).toMatch(/no decision/);
+    expect(end({ current_period: 4, is_championship: true })).toMatch(/referee/);
   });
 });
 

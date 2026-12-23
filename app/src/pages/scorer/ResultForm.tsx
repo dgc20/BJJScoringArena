@@ -1,12 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { describeDraft, draftProblem, type ResultDraft } from '../../lib/result';
+import { describeDraft, draftProblem, type DraftMethod, type ResultDraft } from '../../lib/result';
 import { displayName, periodLabel } from '../../lib/schedule';
 import { listSubTypes, type SubType } from '../../lib/scorer';
-import type { ResultMethod, RunningOrderRow } from '../../lib/types';
+import type { RunningOrderRow } from '../../lib/types';
 
-const METHODS: [ResultMethod, string][] = [
-  ['submission', 'Submission'],
-  ['draw', 'Draw'],
+const METHODS: [DraftMethod, string][] = [
   ['dq', 'DQ'],
   ['forfeit', 'Forfeit'],
   ['injury', 'Injury'],
@@ -70,22 +68,26 @@ export function ResultForm({ row, draft, onChange, onDiscard, onSave }: Props) {
     if (!p) setCountdown(UNDO_SECONDS);
   }
 
-  const minutes = Math.floor(draft.sub_time_s / 60);
-  const seconds = draft.sub_time_s % 60;
+  const minutes = Math.floor(draft.time_s / 60);
+  const seconds = draft.time_s % 60;
   const families = [...new Set(subTypes.map((s) => s.family))];
 
   return (
     <form className="form result-form" onSubmit={submit} noValidate>
-      <fieldset>
-        <legend>Result</legend>
-        <div className="choices">
-          {METHODS.map(([m, label]) => (
-            <button key={m} type="button" className="choice" aria-pressed={draft.method === m} onClick={() => set({ method: m })}>{label}</button>
-          ))}
-        </div>
-      </fieldset>
+      {draft.method === 'submission' || draft.method === 'ref_decision' ? (
+        <h3>{draft.method === 'submission' ? `Submission in ${periodLabel(draft.period_no, row.regulation_periods)}` : 'Referee decision: who was more active?'}</h3>
+      ) : (
+        <fieldset>
+          <legend>How did the bout end?</legend>
+          <div className="choices">
+            {METHODS.map(([m, label]) => (
+              <button key={m} type="button" className="choice" aria-pressed={draft.method === m} onClick={() => set({ method: m })}>{label}</button>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
-      {draft.method && draft.method !== 'draw' && (
+      {draft.method && (
         <fieldset>
           <legend>Winner</legend>
           <div className="choices two">
@@ -109,24 +111,16 @@ export function ResultForm({ row, draft, onChange, onDiscard, onSave }: Props) {
               ))}
             </select>
           </label>
-          <div className="time-row">
-            <label>
-              Round
-              <select value={draft.sub_period} onChange={(e) => set({ sub_period: Number(e.target.value) })}>
-                {Array.from({ length: row.current_period ?? 1 }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>{periodLabel(n, row.regulation_periods)}</option>
-                ))}
-              </select>
-            </label>
-            <label>Minutes<input type="number" inputMode="numeric" min="0" value={minutes} onChange={(e) => set({ sub_time_s: Math.max(0, Math.floor(Number(e.target.value))) * 60 + seconds })} /></label>
-            <label>Seconds<input type="number" inputMode="numeric" min="0" max="59" value={seconds} onChange={(e) => set({ sub_time_s: minutes * 60 + Math.min(59, Math.max(0, Math.floor(Number(e.target.value)))) })} /></label>
+          <div className="choices two">
+            <label>Minutes<input type="number" inputMode="numeric" min="0" value={minutes} onChange={(e) => set({ time_s: Math.max(0, Math.floor(Number(e.target.value))) * 60 + seconds })} /></label>
+            <label>Seconds<input type="number" inputMode="numeric" min="0" max="59" value={seconds} onChange={(e) => set({ time_s: minutes * 60 + Math.min(59, Math.max(0, Math.floor(Number(e.target.value)))) })} /></label>
           </div>
         </>
       )}
 
       {problem && <p className="error" role="alert">{problem}</p>}
-      <button type="submit" className="big">Save result</button>
-      <button type="button" className="secondary" onClick={onDiscard}>Not over, keep going</button>
+      <button type="submit" className="big">{draft.method === 'submission' ? 'Save round' : 'Save result'}</button>
+      <button type="button" className="secondary" onClick={onDiscard}>{draft.method === 'submission' ? 'No tap, keep going' : 'Go back'}</button>
     </form>
   );
 }

@@ -2,7 +2,7 @@
 // role and the order of play, so a double tap or a stale screen gets a
 // "rule: ..." message instead of corrupting the clock.
 
-import { resultColumns, type ResultDraft } from './result';
+import type { ResultDraft } from './result';
 import { supabase } from './supabase';
 
 async function call(fn: string, boutId: string): Promise<void> {
@@ -37,15 +37,19 @@ export async function listSubTypes(): Promise<SubType[]> {
 }
 
 /**
- * Saves the bout's result, signed with the scorer's own id. The database then
- * ends the round and the bout. It accepts one original result per bout, so
- * trying again after a lost answer can't record it twice.
+ * Saves a submission (which wins the round) or a result that ends the bout:
+ * DQ, forfeit, injury or referee decision. Signed with the scorer's own id. The
+ * database ends the round and, once the rounds decide it, the bout. It accepts
+ * one submission per round and one result per bout, so trying again after a
+ * lost answer can't record anything twice.
  */
-export async function saveResult(boutId: string, draft: ResultDraft): Promise<void> {
+export async function saveDraft(boutId: string, d: ResultDraft): Promise<void> {
   if (!supabase) throw new Error('Not connected to a database.');
   const { data } = await supabase.auth.getSession();
-  const { error } = await supabase
-    .from('bout_result')
-    .insert({ bout_id: boutId, source: 'live', entered_by: data.session?.user.id, ...resultColumns(draft) });
+  const signed = { bout_id: boutId, source: 'live', entered_by: data.session?.user.id, winner_id: d.winner_id };
+  const { error } =
+    d.method === 'submission'
+      ? await supabase.from('round_finish').insert({ ...signed, period_no: d.period_no, sub_type_id: d.sub_type_id, time_s: d.time_s })
+      : await supabase.from('bout_result').insert({ ...signed, method: d.method });
   check(error);
 }
