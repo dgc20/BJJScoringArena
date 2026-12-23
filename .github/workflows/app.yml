@@ -30,6 +30,15 @@ jobs:
       run:
         working-directory: app
     steps:
+      # This value is published in the site's code, so refuse anything but a
+      # public key. Checked in the condition, not in a script: step env is printed
+      # in the public log, which would leak the very key this is meant to stop.
+      - name: Refuse to publish a private Supabase key
+        if: vars.SUPABASE_ANON_KEY != '' && !startsWith(vars.SUPABASE_ANON_KEY, 'sb_publishable_')
+        working-directory: .
+        run: |
+          echo "::error::SUPABASE_ANON_KEY must be the publishable key (sb_publishable_...). Any other key would be exposed to the public."
+          exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
