@@ -53,6 +53,14 @@ export function useAuth(): AuthState {
   return state;
 }
 
+/** Signs in with the password an admin set for this person in Supabase. */
+export async function signInWithPassword(email: string, password: string): Promise<void> {
+  const { error } = await supabase!.auth.signInWithPassword({ email, password });
+  // Supabase doesn't say which of the two is wrong, so strangers can't find out who has an account.
+  if (error?.code === 'invalid_credentials') throw new Error('Wrong email or password, or this email has no staff account.');
+  if (error) throw error;
+}
+
 /** Emails a login link. Only works for people an admin has already added. */
 export async function sendLoginLink(email: string): Promise<void> {
   const { error } = await supabase!.auth.signInWithOtp({
