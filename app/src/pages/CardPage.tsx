@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getCard, getRunningOrder, subscribeToCard } from '../lib/api';
+import { useServerNow } from '../lib/clock';
 import { boutsAhead, displayName, estimateStarts } from '../lib/schedule';
 import type { Card, RunningOrderRow } from '../lib/types';
 import { BoutCard } from '../components/BoutCard';
@@ -16,7 +17,7 @@ export function CardPage() {
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   const [rows, setRows] = useState<RunningOrderRow[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [now, setNow] = useState(() => new Date());
+  const { now } = useServerNow(1000); // for the live clock and estimates
   const [query, setQuery] = useState('');
 
   const refresh = useCallback(() => {
@@ -34,12 +35,6 @@ export function CardPage() {
     refresh();
     return subscribeToCard(cardId, refresh);
   }, [cardId, refresh]);
-
-  // Tick once a second for the live clock and estimates.
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
 
   const estimates = useMemo(() => estimateStarts(rows, now), [rows, now]);
 
