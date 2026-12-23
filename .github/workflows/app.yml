@@ -36,8 +36,16 @@ jobs:
       - name: Refuse to publish a private Supabase key
         if: vars.SUPABASE_ANON_KEY != '' && !startsWith(vars.SUPABASE_ANON_KEY, 'sb_publishable_')
         working-directory: .
+        env:
+          FOUND: >-
+            ${{ startsWith(vars.SUPABASE_ANON_KEY, 'sbp_') && 'a personal access token (sbp_)'
+            || startsWith(vars.SUPABASE_ANON_KEY, 'sb_secret_') && 'a secret key (sb_secret_)'
+            || startsWith(vars.SUPABASE_ANON_KEY, 'eyJ') && 'a legacy key (eyJ), which could be anon or service_role'
+            || startsWith(vars.SUPABASE_ANON_KEY, 'https:') && 'a web address'
+            || contains(vars.SUPABASE_ANON_KEY, 'sb_publishable_') && 'a publishable key with extra characters in front'
+            || 'something else' }}
         run: |
-          echo "::error::SUPABASE_ANON_KEY must be the publishable key (sb_publishable_...). Any other key would be exposed to the public."
+          echo "::error::SUPABASE_ANON_KEY must start with sb_publishable_. Found: $FOUND. Nothing was published."
           exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
