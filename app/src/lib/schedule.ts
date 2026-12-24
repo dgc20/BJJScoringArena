@@ -80,13 +80,15 @@ function scoreLine(row: RunningOrderRow): string {
 /** Finished rounds in order: "R1 Sam Rivera · armbar 1:47", "R2 draw". */
 export function roundLines(row: RunningOrderRow): string[] {
   const lines: string[] = [];
-  for (let n = 1; n <= (row.current_period ?? 0); n++) {
+  // Imported bouts have no clock history, only the rounds that were won.
+  const last = row.current_period ?? Math.max(0, ...row.rounds.map((r) => r.period_no));
+  for (let n = 1; n <= last; n++) {
     const f = row.rounds.find((r) => r.period_no === n);
     const label = periodLabel(n, row.regulation_periods);
     if (f) {
       const name = f.winner_id === row.athlete_a ? row.athlete_a_name : row.athlete_b_name;
       lines.push(`${label} ${displayName(name)} · ${f.sub_name} ${formatClock(f.time_s)}`);
-    } else if (n < row.current_period! || (row.period_ended_at && !wasStopped(row))) {
+    } else if (n < last || (row.period_ended_at && !wasStopped(row))) {
       lines.push(`${label} ${n > row.regulation_periods ? 'no submission' : 'draw'}`);
     }
   }
