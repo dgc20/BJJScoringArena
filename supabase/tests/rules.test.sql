@@ -197,7 +197,7 @@ select throws_like($$insert into gym (name) values ('Hacked')$$, '%row-level sec
     'non-staff user cannot write');
 
 -- The starter list has to come from a migration, or production has no sub types.
-select is((select count(*)::int from sub_type), 21, 'starter submission list is loaded');
+select is((select count(*)::int from sub_type), 25, 'starter submission list is loaded');
 
 select * from finish();
 rollback;

@@ -127,6 +127,11 @@ describe('rounds', () => {
     expect(roundLines(bout(1, { current_period: 2, period_ended_at: at, method: 'dq' }))).toEqual(['R1 draw']);
   });
 
+  it('lists rounds of an imported bout, which has no clock history', () => {
+    expect(roundLines(bout(1, { rounds: [{ ...armbar, period_no: 2 }] }))).toEqual(['R1 draw', 'R2 A · armbar 1:47']);
+    expect(roundLines(bout(1, { method: 'draw' }))).toEqual([]);
+  });
+
   it('says what an empty last round leads to', () => {
     const end = (over: Partial<RunningOrderRow>) => endOfRoundOutcome(bout(1, { current_period: 3, ...over }));
     expect(end({ current_period: 2 })).toBeNull();
