@@ -3,6 +3,7 @@ import { isDemo } from './lib/supabase';
 import { CardList } from './pages/CardList';
 import { CardPage } from './pages/CardPage';
 import { AdminCard } from './pages/admin/AdminCard';
+import { AdminAthletes } from './pages/admin/AdminAthletes';
 import { AdminHome } from './pages/admin/AdminHome';
 import { ScorerCard } from './pages/scorer/ScorerCard';
 import { ScorerHome } from './pages/scorer/ScorerHome';
@@ -24,6 +25,7 @@ export function App() {
         <Route path="/admin" element={<StaffGate adminOnly />}>
           <Route index element={<AdminHome />} />
           <Route path="card/:cardId" element={<AdminCard />} />
+          <Route path="athletes" element={<AdminAthletes />} />
         </Route>
         <Route path="/scorer" element={<StaffGate />}>
           <Route index element={<ScorerHome />} />

@@ -72,7 +72,7 @@ These are the point of the project. A change that breaks one needs the user's ex
 5. **Stable IDs.** Athletes are keyed by `athlete_id`, never by name. Belt and weight are stored on the bout as of fight night.
 6. **Lineage.** Every result has a `source`: `live` (scorer console), `sheet` (imported), `video` (checked against card video). Live rows must have `entered_by`.
 7. **Privacy.** Public sees an athlete only if `consent_publish`. Legal name, email, phone live in `athlete_private` (staff only). Never add private columns to `athlete`.
-8. **Scorers act through functions.** Scorers have no direct UPDATE on `bout`, `bout_period` or `bout_pause`; they use `scorer_call_on_deck`, `scorer_start_period`, `scorer_pause_period`, `scorer_resume_period`, `scorer_end_period`. Admin is the only role with table-wide writes.
+8. **Scorers act through functions.** Scorers have no direct UPDATE on `bout`, `bout_period` or `bout_pause`; they use `scorer_call_on_deck`, `scorer_start_period`, `scorer_pause_period`, `scorer_resume_period`, `scorer_end_period`. Admin is the only role with table-wide writes. Admin edits that take several writes are functions too (`admin_reorder_bouts`, `admin_update_athlete`), so they save whole or not at all; a bout keeps its place in the order once it is called on deck.
 9. **RLS on every table.** A new table gets `enable row level security` and explicit policies in the same migration.
 
 ## App conventions
@@ -107,7 +107,7 @@ Done and merged:
 Next, in order:
 1. Connect Supabase: create the project, set repo variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` and secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_ID`, re-run `db-deploy` and `app`. Disable public sign-ups in Supabase Auth (only staff log in).
 2. Scorer console (`app/src/pages/scorer/`): queue, clock, round scoring, overtime, referee decision and undo countdown are done. Still to do: offline queue.
-3. Admin console: building and publishing cards is done. Still to do: manage staff, edit athletes and consent, reorder bouts, enter video timestamps, corrections (new row superseding the old).
+3. Admin console: building and publishing cards is done. So are the bout order and editing athletes (name, gym, consent). Still to do: manage staff, edit a bout's weight and belts, enter video timestamps, corrections (new row superseding the old).
 4. Backfill from the Google Sheet (waiting on its column layout): import with `source = 'sheet'`, rows that break a rule go to a review file instead of being forced in.
 5. Analytics views: finish rate per card, finishes by round, time to finish by sub type, athlete records. Count submissions from `current_finish`, not `bout_result` (which keeps only the deciding one).
 

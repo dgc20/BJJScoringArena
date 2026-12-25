@@ -106,6 +106,29 @@ export async function createAthlete(a: { name: string; gym: string; consent: boo
   return data.athlete_id;
 }
 
+/** Runs a database function. An error without a code means the request never got an answer. */
+async function rpc(fn: string, args: Record<string, unknown>): Promise<void> {
+  const { error } = await db().rpc(fn, args);
+  if (error && !error.code) throw new Error('No answer from the server, so this may not have saved. Check your connection, then try again.');
+  if (error) throw error;
+}
+
+/** Name, gym and consent in one step. An empty gym means no current gym. */
+export async function updateAthlete(athleteId: string, a: { name: string; gym: string; consent: boolean; today: string }): Promise<void> {
+  await rpc('admin_update_athlete', {
+    p_athlete: athleteId,
+    p_name: a.name,
+    p_consent: a.consent,
+    p_gym: a.gym,
+    p_today: a.today,
+  });
+}
+
+/** `boutIds` is every bout on the card, in the new order. */
+export async function reorderBouts(cardId: string, boutIds: string[]): Promise<void> {
+  await rpc('admin_reorder_bouts', { p_card: cardId, p_bouts: boutIds });
+}
+
 export interface NewBout {
   card_id: string;
   bout_order: number;

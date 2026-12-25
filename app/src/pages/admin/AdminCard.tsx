@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { createAthlete, createBout, listAthletes, listGyms, removeBout, setCardStatus } from '../../lib/admin';
+import { createAthlete, createBout, listAthletes, listGyms, removeBout, reorderBouts, setCardStatus } from '../../lib/admin';
 import { getCard, getRunningOrder } from '../../lib/api';
-import { athleteLabel, availableAthletes, localDate, nextBoutOrder } from '../../lib/cardBuilder';
+import { athleteLabel, availableAthletes, canMove, localDate, moveBout, nextBoutOrder, orderNumbers } from '../../lib/cardBuilder';
 import type { AthleteOption, Card, RunningOrderRow } from '../../lib/types';
 import { formatDate } from '../CardList';
 
@@ -14,6 +14,7 @@ export function AdminCard() {
   const [rows, setRows] = useState<RunningOrderRow[]>([]);
   const [athletes, setAthletes] = useState<AthleteOption[]>([]);
   const [gyms, setGyms] = useState<string[]>([]);
+  const [draftOrder, setDraftOrder] = useState<RunningOrderRow[] | null>(null); // set while changing the order
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,6 +54,15 @@ export function AdminCard() {
   }
 
   const editable = card.status === 'draft' || card.status === 'published';
+  // Also while the card is live: a late athlete is the usual reason to change the order.
+  const canReorder = card.status !== 'closed' && rows.filter(canMove).length > 1;
+  const shown = draftOrder ?? rows;
+  const numbers = draftOrder ? orderNumbers(draftOrder) : rows.map((r) => r.bout_order);
+
+  async function saveOrder(order: RunningOrderRow[]) {
+    // Kept after a failure, so a dropped connection doesn't lose the new order.
+    if (await run(() => reorderBouts(cardId, order.map((r) => r.bout_id)))) setDraftOrder(null);
+  }
 
   return (
     <main className="page">
@@ -81,20 +91,45 @@ export function AdminCard() {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
 
-      <h2>Bouts</h2>
+      <div className="heading-row">
+        <h2>Bouts</h2>
+        {canReorder && !draftOrder && (
+          <button type="button" className="secondary" disabled={busy} onClick={() => setDraftOrder(rows)}>Change order</button>
+        )}
+      </div>
       {rows.length === 0 && <p className="muted">No bouts yet.</p>}
+      {draftOrder && <p className="muted">Move the bouts, then save. Bouts already called or finished keep their place.</p>}
       <ol className="admin-bouts">
-        {rows.map((r) => (
+        {shown.map((r, i) => (
           <li key={r.bout_id}>
             <span>
-              <strong>{r.bout_order}. {r.athlete_a_name} vs {r.athlete_b_name}</strong>
+              <strong>{numbers[i]}. {r.athlete_a_name} vs {r.athlete_b_name}</strong>
               <span className="muted">
                 {[r.is_main_event && 'Main event', r.is_championship && 'Championship', r.weight_lb && `${r.weight_lb} lb`, `${r.regulation_periods} × ${r.round_length_s / 60} min`]
                   .filter(Boolean)
                   .join(' · ')}
               </span>
             </span>
-            {editable && r.status === 'scheduled' && (
+            {draftOrder && canMove(r) && (
+              <span className="move-buttons">
+                {([-1, 1] as const).map((step) => {
+                  const moved = moveBout(draftOrder, i, step);
+                  return (
+                    <button
+                      key={step}
+                      type="button"
+                      className="secondary"
+                      disabled={busy || !moved}
+                      aria-label={`Move ${r.athlete_a_name} vs ${r.athlete_b_name} ${step < 0 ? 'up' : 'down'}`}
+                      onClick={() => setDraftOrder(moved)}
+                    >
+                      {step < 0 ? '↑' : '↓'}
+                    </button>
+                  );
+                })}
+              </span>
+            )}
+            {!draftOrder && editable && r.status === 'scheduled' && (
               <button
                 type="button"
                 className="secondary"
@@ -112,8 +147,14 @@ export function AdminCard() {
           </li>
         ))}
       </ol>
+      {draftOrder && (
+        <div className="save-order">
+          <button type="button" disabled={busy} onClick={() => void saveOrder(draftOrder)}>Save order</button>
+          <button type="button" className="secondary" disabled={busy} onClick={() => { setDraftOrder(null); setError(null); }}>Cancel</button>
+        </div>
+      )}
 
-      {editable && (
+      {editable && !draftOrder && (
         <>
           <NewBoutForm cardId={cardId} rows={rows} athletes={availableAthletes(athletes, rows)} busy={busy} run={run} />
           <NewAthleteForm gyms={gyms} busy={busy} run={run} />
@@ -219,7 +260,7 @@ function NewAthleteForm({ gyms, busy, run }: { gyms: string[]; busy: boolean; ru
   return (
     <form className="form panel" onSubmit={submit}>
       <h2>New athlete</h2>
-      <p className="muted">Only for someone who isn't in the athlete list above yet.</p>
+      <p className="muted">Only for someone who isn't in the athlete list above yet. To fix a name or gym, go to <Link to="/admin/athletes">Athletes</Link>.</p>
       <label>Name<input required pattern=".*\S.*" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label>
         Gym (optional)

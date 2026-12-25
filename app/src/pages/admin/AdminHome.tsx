@@ -24,6 +24,7 @@ export function AdminHome() {
     <main className="page">
       <Link to="/" className="back">← Public site</Link>
       <header className="page-header"><h1>Cards</h1></header>
+      <p><Link to="/admin/athletes">Edit athletes</Link></p>
       {error && <p className="error" role="alert">{error}</p>}
       {!cards && !error && <p className="muted">Loading…</p>}
       {cards && (
